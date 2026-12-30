@@ -1,0 +1,164 @@
+@import "tailwindcss" source(none);
+@import "./theme.css";
+@source "../";
+
+/* The studio: warm greys, dark unless someone chose otherwise. To restyle it, override these on `.studio` in your own CSS. */
+.studio {
+  color-scheme: dark;
+  --bg: light-dark(#fdfdfc, #171716);
+  --panel: var(--bg);
+  --raised: light-dark(#ffffff, #1f1f1d);
+  --backdrop: light-dark(#f5f5f2, #111110);
+  --line: light-dark(#e7e6e1, #2a2a27);
+  --ink: light-dark(#1c1c1a, #f0efeb);
+  --soft: light-dark(#44433e, #cbcac3);
+  --muted-foreground: light-dark(#6b6a63, #9d9c94);
+  --faint: light-dark(#96958d, #75746d);
+  --hover: light-dark(#f3f3ef, #20201e);
+  --pressed: light-dark(#e9e9e3, #2c2c29);
+  --field-line: light-dark(#dcdbd4, #363632);
+  --field-line-hover: light-dark(#b9b8af, #56554f);
+  --scrollbar: light-dark(#cfcec6, #45443f);
+  --scrollbar-hover: light-dark(#a3a29a, #6b6a63);
+  --solid: light-dark(#1c1c1a, #f0efeb);
+  --solid-hover: light-dark(#000000, #ffffff);
+  --on-solid: light-dark(#ffffff, #171716);
+  --disabled: light-dark(#bdbcb4, #56554f);
+  --on-disabled: light-dark(#f3f3ef, #2c2c29);
+  --brand: light-dark(#1c1c1a, #f0efeb);
+  --brand-hover: light-dark(#000000, #ffffff);
+  --on-brand: light-dark(#ffffff, #171716);
+  --link: light-dark(#1c1c1a, #f0efeb);
+  --tint: light-dark(#ecebe5, #2c2c29);
+  --on-tint: light-dark(#1c1c1a, #f0efeb);
+  --good: light-dark(#17683f, #7fd0a0);
+  --good-tint: light-dark(#e2f3e8, #1b2c22);
+  --good-dot: light-dark(#2a9a62, #57bd84);
+  --warn: light-dark(#7b5209, #e6bd6b);
+  --warn-tint: light-dark(#faf0d4, #302715);
+  --warn-line: light-dark(#ecd9a0, #4d3f20);
+  --warn-dot: light-dark(#d2901a, #dca544);
+  --danger: light-dark(#b3372a, #f0968a);
+  --danger-solid: light-dark(#cb4435, #e07364);
+  --danger-tint: light-dark(#fcf0ee, #301d1a);
+  --danger-line: light-dark(#efc6c0, #56302a);
+  --shadow-pop: 0 0 0 1px light-dark(rgb(28 28 26 / 0.1), rgb(255 255 255 / 0.1)), 0 16px 40px -12px light-dark(rgb(28 28 26 / 0.25), rgb(0 0 0 / 0.7));
+
+  /* The names that shadcn/ui uses, for the components in `iku-cms/ui`. A shadcn theme fits here. */
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--panel);
+  --card-foreground: var(--ink);
+  --popover: var(--raised);
+  --popover-foreground: var(--ink);
+  --primary: var(--solid);
+  --primary-foreground: var(--on-solid);
+  --secondary: var(--pressed);
+  --secondary-foreground: var(--ink);
+  --muted: light-dark(#f0f0eb, #262624);
+  --accent: var(--muted);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --border: var(--line);
+  --input: var(--field-line);
+  --ring: var(--brand);
+  --chart-1: var(--brand);
+  --chart-2: light-dark(#6b6a63, #aeada5);
+  --chart-3: light-dark(#96958d, #83827a);
+  --chart-4: light-dark(#c4c3bb, #5d5c55);
+  --chart-5: light-dark(#44433e, #d8d7d0);
+  --sidebar: var(--backdrop);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--ring);
+  --radius: 0.625rem;
+
+  font-family: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.studio[data-scheme="light"] { color-scheme: light; }
+.studio[data-scheme="system"] { color-scheme: light dark; }
+
+
+/* The studio fills the window, also when the site has no CSS that removes the browser's margin. */
+body:has(> .studio, > * > .studio) { margin: 0; }
+
+@layer base {
+  .studio { -webkit-font-smoothing: antialiased; }
+  button:not(:disabled), select, summary { cursor: pointer; }
+  :where(:focus-visible) { outline: 1px solid var(--brand); }
+  [popover] { margin: 0; border: 0; padding: 0; color: inherit; background: none; }
+
+  /* A slim bar without a track, while the pointer or the keyboard is in the area. Touch screens keep their own. */
+  @media (hover: hover) and (pointer: fine) {
+    /* Through a variable: Chrome does not redraw a scrollbar for :hover alone. */
+    .studio * { --thumb: transparent; }
+    /* A list inside a window shows its scrollbar at all times, so you can see there is more. */
+    .studio :is(:hover, :focus-within, .scroll-area) { --thumb: var(--scrollbar); }
+    .studio ::-webkit-scrollbar { width: 10px; height: 10px; }
+    .studio ::-webkit-scrollbar-track, .studio ::-webkit-scrollbar-corner { background: transparent; }
+    .studio ::-webkit-scrollbar-thumb { min-width: 40px; min-height: 40px; border: 3px solid transparent; border-radius: 5px; background: var(--thumb) content-box; }
+    .studio ::-webkit-scrollbar-thumb:is(:hover, :active) { border-width: 2px; background-color: var(--scrollbar-hover); }
+    /* Firefox. Elsewhere these would switch off the styles above. */
+    @supports not selector(::-webkit-scrollbar) {
+      .studio * { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; }
+    }
+  }
+}
+
+@layer components {
+  /* The bottom of a long list fades out, until you reach the end. Browsers without scroll timelines show no fade. */
+  @supports (animation-timeline: scroll()) {
+    .scroll-area::after {
+      content: ""; position: sticky; bottom: -4px; display: block; height: 48px; margin: -48px 0 -4px; pointer-events: none;
+      background: linear-gradient(to bottom, transparent, var(--raised)); animation: scroll-area-end linear both; animation-timeline: scroll(nearest);
+    }
+  }
+  .control {
+    display: block; width: 100%; min-height: 38px; border-radius: var(--radius); border: 1px solid var(--field-line); background: light-dark(var(--bg), rgb(255 255 255 / 0.03));
+    padding: 8px 12px; font-size: 14px; line-height: 20px; color: var(--ink); transition: border-color 120ms, box-shadow 120ms;
+  }
+  .control::placeholder, .control input::placeholder { color: var(--faint); }
+  .control:hover { border-color: var(--field-line-hover); }
+  .control:focus-visible, .control:focus-within { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 18%, transparent); }
+  .control[aria-invalid="true"] { border-color: var(--danger-line); background: var(--danger-tint); }
+  input.control:read-only, textarea.control:read-only, .control:disabled { background: var(--hover); color: var(--muted-foreground); border-color: var(--line); }
+  .control-small { min-height: 34px; padding: 6px 10px; font-size: 14px; border-radius: calc(var(--radius) * 0.8); }
+
+
+  .prose-lake > * + * { margin-top: 0.85em; }
+  .prose-lake h1, .prose-lake h2 { font-size: 1.5em; font-weight: 650; line-height: 1.25; }
+  .prose-lake h3 { font-size: 1.2em; font-weight: 650; line-height: 1.3; }
+  .prose-lake h4 { font-weight: 650; }
+  .prose-lake blockquote { border-left: 3px solid var(--line); padding-left: 1em; color: var(--muted-foreground); }
+  .prose-lake code { background: var(--tint); border-radius: 3px; padding: 0.1em 0.3em; font-size: 0.9em; }
+  .prose-lake a { color: var(--link, var(--brand)); text-decoration: underline; text-underline-offset: 3px; }
+  .prose-lake ul { list-style: disc; padding-left: 1.5em; }
+  .prose-lake ol { list-style: decimal; padding-left: 1.5em; }
+
+  .answer { font-size: 16px; line-height: 26px; overflow-wrap: anywhere; }
+  .answer > * + *, .answer li > * + * { margin-top: 12px; }
+  .answer h3 { font-weight: 600; margin-top: 22px; }
+  .answer ul { list-style: disc; padding-left: 22px; }
+  .answer ol { list-style: decimal; padding-left: 24px; }
+  .answer li + li { margin-top: 6px; }
+  .answer a { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 4px; }
+  .answer a:hover { text-decoration-color: currentColor; }
+  .answer strong { font-weight: 600; }
+  .answer code { border-radius: 5px; background: var(--pressed); padding: 2px 5px; font-size: 14px; }
+  .answer pre { overflow-x: auto; border-radius: 10px; background: var(--hover); padding: 12px 14px; line-height: 21px; }
+  .answer pre code { background: none; padding: 0; }
+  .answer blockquote { border-left: 2px solid var(--field-line-hover); padding-left: 14px; color: var(--soft); }
+  .answer hr { border-color: var(--line); }
+  .answer th, .answer td { border-bottom: 1px solid var(--line); padding: 7px 18px 7px 0; text-align: left; font-size: 14px; line-height: 20px; }
+  .answer th { font-weight: 500; color: var(--muted-foreground); }
+}
+
+@keyframes scroll-area-end { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }

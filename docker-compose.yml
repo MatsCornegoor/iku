@@ -1,0 +1,56 @@
+# Self-hosted stack: the app and libsql-server. Files are kept in a volume unless S3_* is set.
+# Add `--profile s3` to also run a local S3 server (versitygw; MinIO no longer publishes images).
+services:
+  app:
+    build: { context: ., target: app }
+    restart: unless-stopped
+    ports: ["${PORT:-3000}:3000"]
+    environment: &env
+      LIBSQL_URL: ${LIBSQL_URL:-http://libsql-server:8080}
+      LIBSQL_AUTH_TOKEN: ${LIBSQL_AUTH_TOKEN:-}
+      SITE_URL: ${SITE_URL:-}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes: ["app-data:/data"]
+    depends_on: [libsql-server]
+
+  # Not published to the host: it has no password, so only the app may reach it.
+  libsql-server:
+    image: ghcr.io/tursodatabase/libsql-server:latest
+    restart: unless-stopped
+    volumes: ["db-data:/var/lib/sqld"]
+
+  s3:
+    profiles: [s3]
+    image: ghcr.io/versity/versitygw:latest
+    restart: unless-stopped
+    command: ["--port", ":7070", "--region", "${S3_REGION:-auto}", "posix", "/data"]
+    ports: ["${S3_PORT:-7070}:7070"]
+    environment:
+      ROOT_ACCESS_KEY: ${S3_ACCESS_KEY_ID:-}
+      ROOT_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:-}
+    volumes: ["s3-data:/data"]
+
+  tools:
+    profiles: [tools]
+    build: { context: ., target: tools }
+    environment: { <<: *env, MEDIA_DIR: /data/media }
+    volumes: ["app-data:/data", "./exports:/app/apps/demo/exports"]
+    depends_on: [libsql-server]
+
+volumes:
+  app-data:
+  db-data:
+  s3-data:

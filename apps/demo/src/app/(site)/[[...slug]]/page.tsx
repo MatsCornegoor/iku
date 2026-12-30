@@ -1,0 +1,58 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { cache } from 'react'
+import { editable } from 'iku-cms'
+import { fetchContent, fetchTranslations } from '@/iku'
+import config from '@/iku.config'
+import { PostArticle, Sections } from '@/site/content'
+
+type Props = { params: Promise<{ slug?: string[] }> }
+
+// Pages are built on their first visit and kept until something is published. The build itself
+// needs no database, so one Docker image works for every client.
+export const generateStaticParams = () => []
+
+const { languages, defaultLanguage } = config.translations!
+
+const load = cache(async (address: string) => {
+  // Other languages than the default one come first in the address: /nl/blog/x.
+  const [first, ...rest] = address.split('/')
+  const translated = first !== defaultLanguage && languages.some((l) => l.id === first)
+  const language = translated ? first : defaultLanguage
+  const path = translated ? rest.join('/') : address
+
+  // Longest prefix first, so /blog/x is a post before it can be a page called "blog/x".
+  const routes = Object.entries(config.routes).sort((a, b) => b[1].length - a[1].length)
+  for (const [type, prefix] of routes) {
+    if (prefix && !path.startsWith(`${prefix}/`)) continue
+    const slug = (prefix ? path.slice(prefix.length + 1) : path) || 'home'
+    const { items } = await fetchContent({ type, filter: { slug, language }, limit: 1, expand: ['author', 'categories', 'sections.button.page'] })
+    if (items[0]) return items[0]
+  }
+  return null
+})
+const pathOf = async ({ params }: Props) => ((await params).slug ?? []).map(decodeURIComponent).join('/')
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const doc = await load(await pathOf(props))
+  const image = doc?.seo?.image?.asset?.url ?? doc?.cover?.asset?.url
+  if (!doc) return {}
+  const versions = await fetchTranslations(doc)
+  return { alternates: { languages: Object.fromEntries(versions.map((v) => [v.language, v.path ?? undefined])) }, title: doc.seo?.title || doc.title, description: doc.seo?.description || doc.excerpt, openGraph: image ? { images: [image] } : undefined }
+}
+
+export default async function SitePage(props: Props) {
+  const path = await pathOf(props)
+  // "home" is served at / only.
+  const doc = path.split('/').at(-1) === 'home' ? null : await load(path)
+  if (!doc) notFound()
+  const others = (await fetchTranslations(doc)).filter((v) => v.language !== doc.language && v.path)
+  return (
+    <div lang={doc.language}>
+      {others.length > 0 && <nav aria-label="Languages" className="mb-8 flex gap-4 text-sm text-muted">{others.map((v) => <Link key={v._id} href={v.path!} hrefLang={v.language} lang={v.language} className="hover:text-ink">{v.languageTitle}</Link>)}</nav>}
+      {/* The studio opens this document next to the page. */}
+      <div data-cms-main="" {...editable(doc)}>{doc._type === 'post' ? <PostArticle post={doc} /> : <Sections page={doc} />}</div>
+    </div>
+  )
+}

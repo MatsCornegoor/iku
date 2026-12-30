@@ -1,0 +1,119 @@
+{
+  "name": "iku-cms",
+  "version": "0.1.0",
+  "description": "A small CMS for Next.js, inspired by Sanity's content model and easy to migrate from it. Content is JSON in SQLite, Turso or libSQL.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "cms",
+    "headless-cms",
+    "nextjs",
+    "sqlite",
+    "libsql",
+    "turso",
+    "sanity",
+    "portable-text",
+    "groq"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "bin": {
+    "iku-cms": "./bin/iku-cms.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./studio": {
+      "types": "./dist/studio/index.d.ts",
+      "default": "./dist/studio/index.js"
+    },
+    "./next": {
+      "types": "./dist/next/index.d.ts",
+      "default": "./dist/next/index.js"
+    },
+    "./config": {
+      "types": "./dist/next/config.d.ts",
+      "default": "./dist/next/config.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
+    },
+    "./ui/*": {
+      "types": "./dist/ui/*.d.ts",
+      "default": "./dist/ui/*.js"
+    },
+    "./studio.css": "./dist/studio.css",
+    "./theme.css": "./dist/theme.css",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.150",
+    "@ai-sdk/react": "^3.0.357",
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
+    "@base-ui/react": "^1.10.0",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@libsql/client": "^0.18.0",
+    "@portabletext/editor": "^8.3.0",
+    "@shadcn/react": "^0.3.1",
+    "@tursodatabase/api": "^2.0.6",
+    "ai": "^6.0.354",
+    "class-variance-authority": "^0.7.1",
+    "cmdk": "^1.1.1",
+    "cn": "^0.5.2",
+    "embla-carousel-react": "^8.6.0",
+    "fflate": "^0.8.4",
+    "groq-js": "^2.0.4",
+    "input-otp": "^1.5.0",
+    "lucide-react": "^1.96.0",
+    "marked": "^18.4.4",
+    "react-day-picker": "^10.0.3",
+    "react-resizable-panels": "^4.28.1",
+    "recharts": "^3.8.0",
+    "shiki": "^4.8.2",
+    "tsx": "^4.23.16",
+    "tw-animate-css": "^1.5.0",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "next": "^16.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "next": "^16.5.3",
+    "postcss": "^8.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

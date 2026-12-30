@@ -1,0 +1,20 @@
+{
+  "name": "iku-monorepo",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build -w iku-cms && npm run build -w demo",
+    "typecheck": "npm run typecheck -w iku-cms && npm run typecheck -w demo",
+    "test": "npm test -w iku-cms && npm test -w create-iku",
+    "test:e2e": "npm run test:e2e -w demo",
+    "cms": "npm run -s cms -w demo --"
+  }
+}

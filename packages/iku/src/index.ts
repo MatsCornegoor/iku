@@ -1,0 +1,22 @@
+/** Content model and helpers. Works in the browser, on the server and in config files. */
+export { type CmsConfig, defineConfig, pathFor, type ResolvedConfig, slugOf } from './core/config.js'
+export type { Language, Translations, TranslationsConfig } from './core/translations.js'
+export type { DocumentVersion, HistoryConfig } from './core/history.js'
+export { editable } from './core/editing.js'
+export * from './core/schema/index.js'
+export { type Path, randomKey } from './core/paths.js'
+export { slugify } from './core/preview.js'
+export type { ContentDocument, DocumentRecord } from './core/content-store.js'
+export type { QueryOptions } from './core/query.js'
+export type { GroqResult } from './core/groq-types.js'
+export type { GroqParams } from './core/groq.js'
+
+/** Marks a text as GROQ, for editors and type generators. It returns the text itself. */
+export const defineQuery = <const Query extends string>(query: Query): Query => query
+export const groq = (strings: TemplateStringsArray, ...values: unknown[]): string => String.raw({ raw: strings.raw }, ...values)
+
+/**
+ * Result types per query. Types made with `sanity typegen` work: replace `declare module
+ * "@sanity/client"` in the generated file with `declare module "iku-cms"`.
+ */
+export interface SanityQueries {}

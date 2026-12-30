@@ -1,0 +1,83 @@
+import { draftMode } from 'next/headers'
+import { revalidateTag, unstable_cache } from 'next/cache'
+import { pathFor, type ResolvedConfig } from '../core/config.js'
+import type { ContentDocument } from '../core/content-store.js'
+import type { GroqResult } from '../core/groq-types.js'
+import type { GroqParams } from '../core/groq.js'
+import { isObject } from '../core/paths.js'
+import type { Perspective, QueryOptions } from '../core/query.js'
+import { currentUser, type GetCms } from './http.js'
+
+const TAG = 'iku-cms'
+export type SiteQuery = QueryOptions & { expand?: string[] }
+
+/** Marks documents, and those inside them, so `editable()` adds its attributes. Only ever done for drafts. */
+function markEditable<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(markEditable) as T
+  if (!isObject(value)) return value
+  return { ...Object.fromEntries(Object.entries(value).map(([k, v]) => [k, markEditable(v)])), ...('_id' in value && '_type' in value && { _editable: true }) } as T
+}
+
+/**
+ * Called after anything public changed. One tag covers all content on purpose: a document can appear
+ * on any page through references and lists, and pages rebuild in milliseconds on their next visit.
+ */
+export const revalidateContent = () => revalidateTag(TAG, { expire: 0 })
+
+/** One language version of a page, for a language menu or `hreflang`. */
+export interface Translation { _id: string; language: string; languageTitle: string; title?: string; path: string | null }
+
+class Nothing extends Error { constructor(readonly answer: unknown) { super('Nothing found') } }
+const isNothing = (value: any) => value == null || (Array.isArray(value) ? !value.length : Array.isArray(value.items) && !value.items.length)
+/** Cached until something is published. Empty answers are not kept: visitors can make up addresses without end. */
+function cached<A extends unknown[], T>(read: (...args: A) => Promise<T>, name: string): (...args: A) => Promise<T> {
+  // Only an error keeps `unstable_cache` from storing the answer.
+  const stored = unstable_cache(async (...args: A) => {
+    const answer = await read(...args)
+    if (isNothing(answer)) throw new Nothing(answer)
+    return answer
+  }, [name], { tags: [TAG] })
+  return (...args) => stored(...args).catch((error) => { if (error instanceof Nothing) return error.answer as T; throw error })
+}
+
+export function createSite(getCms: GetCms, config: ResolvedConfig) {
+  const cachedQuery = cached(async (options: SiteQuery) => (await getCms()).content.query({ publicOnly: true, ...options }), 'iku-query')
+
+  /** True when a signed-in editor turned on preview. The cookie alone is not enough. */
+  async function isPreviewing(): Promise<boolean> {
+    return (await draftMode()).isEnabled && (await currentUser(getCms)) !== null
+  }
+  const cachedGroq = cached(async (query: string, params: GroqParams) => (await (await getCms()).groq(query, params, { publicOnly: true })) ?? null, 'iku-groq')
+
+  /**
+   * Published content from the cache, or live drafts while previewing. Takes a GROQ query with
+   * parameters, or an object with `type`, `filter`, `order` and so on.
+   */
+  async function fetchContent<const Query extends string>(query: Query, params?: GroqParams): Promise<GroqResult<Query>>
+  async function fetchContent(options: SiteQuery): Promise<{ items: ContentDocument[]; total: number }>
+  async function fetchContent(query: string | SiteQuery, params: GroqParams = {}): Promise<any> {
+    const preview = await isPreviewing()
+    if (typeof query === 'string') {
+      return preview ? markEditable(await (await getCms()).groq(query, params, { perspective: 'draft' })) : cachedGroq(query, params)
+    }
+    if (!preview) return cachedQuery(query)
+    const result = await (await getCms()).content.query({ ...query, perspective: 'draft' })
+    return { ...result, items: result.items.map(markEditable) }
+  }
+
+  const findTranslations = async (id: string, perspective: Perspective): Promise<Translation[]> =>
+    (await (await getCms()).content.translationsOf(id, perspective)).map((r) => {
+      const document = perspective === 'published' ? r.published! : r.draft
+      return { _id: r.id, language: document.language, languageTitle: config.translations?.languages.find((l) => l.id === document.language)?.title ?? document.language, title: document.title, path: pathFor(config, document) }
+    })
+  const cachedTranslations = cached((id: string) => findTranslations(id, 'published'), 'iku-translations')
+  /** Every language version of a document, itself included. Published ones, or drafts too while previewing. */
+  const fetchTranslations = async (document: { _id: string }): Promise<Translation[]> =>
+    (await isPreviewing()) ? findTranslations(document._id, 'draft') : cachedTranslations(document._id)
+
+  /** Always published content, also while previewing. Called like Sanity's client, whose caching options are not needed here. */
+  const client = {
+    fetch: <const Query extends string>(query: Query, params: GroqParams = {}, _options?: unknown): Promise<GroqResult<Query>> => cachedGroq(query, params),
+  }
+  return { fetchContent, fetchTranslations, isPreviewing, client }
+}
