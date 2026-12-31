@@ -19,7 +19,7 @@
   <a href="#moving-from-sanity">Moving from Sanity</a>
 </p>
 
-![The studio: the content on the left, the chat in the middle and the website on the right](docs/images/studio.png)
+![The studio: an editor asks the assistant for a new title, and the website next to the chat shows the draft](docs/images/studio.png)
 
 Iku puts an editing studio inside your own Next.js site, on `/admin`. There is no separate CMS to host.
 
