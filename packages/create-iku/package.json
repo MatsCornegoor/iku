@@ -1,7 +1,7 @@
 {
   "name": "create-iku",
   "version": "0.1.0",
-  "description": "Starts a Next.js website with Iku, a small CMS inspired by Sanity's content model.",
+  "description": "Starts a Next.js website with Iku, a small, self-hosted CMS.",
   "license": "MIT",
   "author": "Mats Cornegoor (https://github.com/MatsCornegoor)",
   "homepage": "https://github.com/MatsCornegoor/iku/tree/main/packages/create-iku#readme",

@@ -1,6 +1,10 @@
 # Iku
 
-A small CMS for Next.js, for portfolios and small sites. Inspired by Sanity's content model, and easy to migrate from it. Content is JSON in SQLite, Turso or libSQL, and content types are TypeScript, so a new type or field never needs a database migration. The studio runs inside your own app.
+A small CMS for Next.js, for portfolios and small sites. The studio runs inside your own app.
+
+- **[Easy to deploy](#deploying):** content in Turso, files in S3 or Cloudflare R2. Locally, a SQLite file and a folder are enough.
+- **Content is JSON:** content types are TypeScript, so a new type or field never needs a database migration.
+- **[Easy migration from Sanity](#moving-from-sanity):** schemas, content and images come along, and queries stay the same.
 
 > Early version. The API can still change between minor releases.
 
@@ -36,7 +40,7 @@ This uses a SQLite file and a media folder in `./data`; add that folder to `.git
 
 ## Content types
 
-`iku.config.ts` lists the types, with the routes and indexed fields. It is written like a Sanity schema.
+`iku.config.ts` lists the types, with the routes and indexed fields.
 
 ```ts
 defineType({
@@ -83,11 +87,9 @@ const post = await fetchContent(`*[_type == "post" && language == $language && s
 const versions = await fetchTranslations(post) // [{ language, languageTitle, title, path }], for a menu or hreflang
 ```
 
-The query for `fetchTranslations` needs `_id` in its result. Coming from Sanity's document internationalization plugin, set `translations` before importing: the links between versions are kept.
+The query for `fetchTranslations` needs `_id` in its result.
 
 ## The studio
-
-`studio.tsx` follows the shape of a Sanity config, so most knowledge and many snippets carry over.
 
 ```tsx
 export default createStudio(config, {
@@ -257,7 +259,7 @@ The studio combines calls where it can. A save, the refreshed lists and the chec
 - **Several at once:** select files with the checkbox in their corner, and hold Shift to select everything in between. Then tag or delete them together.
 - **Nothing breaks by accident.** You see which documents use a file, and a file that is in use cannot be deleted.
 
-In GROQ the texts have Sanity's names: `image.asset->{ url, altText, title, description, creditLine, tags }`. An import from Sanity brings them along, but not the tags and folders of `sanity-plugin-media`.
+In GROQ: `image.asset->{ url, altText, title, description, creditLine, tags }`.
 
 ## Previewing drafts
 
@@ -284,13 +286,13 @@ For documents without a page of their own, tell the tool where they appear: `pre
 
 Pages use Next.js incremental static regeneration (ISR). A page is built on its first visit and then served from the static cache (`x-nextjs-cache: HIT`). Publishing, unpublishing or deleting clears that cache at once, so the next visitor gets the new page, without a new build or deploy. Changing the texts of a file does so too. Saving a draft does not. Editors in preview skip the cache and always see live drafts.
 
-This needs `generateStaticParams` in the page, also when it returns an empty list. In `next dev`, Next.js builds every page again on each visit. Commands such as `import:sanity` cannot clear the cache of a running site: publish something afterwards.
+This needs `generateStaticParams` in the page, also when it returns an empty list. In `next dev`, Next.js builds every page again on each visit. Commands that import content cannot clear the cache of a running site: publish something afterwards.
 
 With more than one app instance, each keeps its own page cache; set up a shared Next.js `cacheHandler` in that case.
 
 ## Reading content
 
-In server components, use `fetchContent` from your `iku.ts`. It takes a GROQ query, as in Sanity, and shows live drafts to editors who are previewing:
+In server components, use `fetchContent` from your `iku.ts`. It takes a GROQ query, and shows live drafts to editors who are previewing:
 
 ```ts
 const post = await fetchContent(`*[_type == "post" && slug.current == $slug][0]{
@@ -300,9 +302,8 @@ const post = await fetchContent(`*[_type == "post" && slug.current == $slug][0]{
 
 `client.fetch(query, params)` does the same but always gives published content. Both are cached until something is published.
 
-- GROQ runs on `groq-js`, Sanity's own open-source evaluator. The database first selects documents by `_type`, `_id` and `slug.current`; the rest happens in memory. **Always filter on `_type`**: a bare `*[…]` loads all content.
+- GROQ runs on `groq-js`, an open-source evaluator. The database first selects documents by `_type`, `_id` and `slug.current`; the rest happens in memory. **Always filter on `_type`**: a bare `*[…]` loads all content.
 - `now()` in a cached query keeps the time at which it was cached.
-- For result types, run `sanity typegen` once, and change `declare module "@sanity/client"` to `declare module "iku-cms"` in the generated file.
 - For large collections, the JSON form runs entirely in the database: `fetchContent({ type, filter, order, limit, expand })`.
 
 From elsewhere, use the public read-only API:
@@ -315,11 +316,11 @@ GET /api/cms/content/post?search=small+sites
 
 `search` finds documents with all the words, or parts of them, in any field. Capitals and accents make no difference. Matches in the title come first, unless you give an `order`. It also works in `fetchContent({ type, search })`.
 
-Filter operators: `eq ne gt gte lt lte in contains match defined`. Every document type is readable here once published; set `publicApi: false` on a type to keep it out. **Do this for anything personal, such as form submissions.** As in Sanity, documents with a dot in their id are never public: not here, and not through `fetchContent`, unless you pass `publicOnly: false` to its JSON form.
+Filter operators: `eq ne gt gte lt lte in contains match defined`. Every document type is readable here once published; set `publicApi: false` on a type to keep it out. **Do this for anything personal, such as form submissions.** Documents with a dot in their id are never public: not here, and not through `fetchContent`, unless you pass `publicOnly: false` to its JSON form.
 
 ## Moving from Sanity
 
-Your Sanity project is only read, never changed.
+Your Sanity project is only read, never changed. `studio.tsx`, the schemas and the queries have a familiar shape, so most knowledge and many snippets carry over. Iku is an independent project, not made or endorsed by Sanity.
 
 ```sh
 npx iku-cms schemas:sanity ../my-sanity-project      # in your Next.js project
@@ -336,6 +337,10 @@ Or read a dataset directly with `--project <id> --dataset production`. Set `SANI
 4. **Website queries:** import `defineQuery` or `groq` from `iku-cms`, and `client` from your `iku.ts`. The queries stay the same. Images have no resizing service: ask for `image.asset->url` and use `next/image`.
 
 Running it again adds what is new and leaves existing documents alone, so your edits are safe. Use `--replace` to overwrite them, and `--types` or `--skip-types` to choose.
+
+- **Translations:** if you used the document internationalization plugin, set `translations` before importing: the links between versions are kept.
+- **Images:** alternative texts, titles, descriptions and credits come along, but not the tags and folders of `sanity-plugin-media`.
+- **Types:** for result types, run `sanity typegen` once, and change `declare module "@sanity/client"` to `declare module "iku-cms"` in the generated file.
 
 Not carried over: version history, comments, scheduled releases, Sanity plugins, and inputs built with `@sanity/ui`.
 
@@ -421,4 +426,4 @@ An export contains password hashes. Keep it private.
 
 ## Licence
 
-MIT. The studio includes components from [shadcn/ui](https://github.com/shadcn-ui/ui), MIT too; see `THIRD-PARTY-NOTICES.md`. Iku is an independent project, not made or endorsed by Sanity.
+MIT. The studio includes components from [shadcn/ui](https://github.com/shadcn-ui/ui), MIT too; see `THIRD-PARTY-NOTICES.md`.
