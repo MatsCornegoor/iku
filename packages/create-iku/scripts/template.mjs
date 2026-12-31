@@ -15,7 +15,7 @@ for (const path of ['src', 'scripts/seed.ts', 'scripts/images', 'postcss.config.
   cpSync(join(demo, path), join(template, path), { recursive: true, filter: (file) => !file.endsWith('.DS_Store') })
 }
 
-const { dependencies, devDependencies: { '@playwright/test': _, ...devDependencies } } = read('apps/demo/package.json')
+const { dependencies, devDependencies: { '@playwright/test': _, fflate: __, ...devDependencies } } = read('apps/demo/package.json')
 writeFileSync(join(template, 'package.json'), `${JSON.stringify({
   name: 'my-site', version: '0.0.0', private: true, type: 'module', engines: { node: '>=22' },
   scripts: { dev: 'next dev', build: 'next build', start: 'next start', typecheck: 'next typegen && tsc', cms: 'iku-cms', seed: 'tsx scripts/seed.ts' },
@@ -44,6 +44,11 @@ data/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+`)
+// pnpm stops when a package wants to run a script that is not mentioned here. Neither needs it.
+writeFileSync(join(template, 'pnpm-workspace.yaml'), `allowBuilds:
+  "@parcel/watcher": false
+  esbuild: false
 `)
 writeFileSync(join(template, 'README.md'), `# Iku Journal
 

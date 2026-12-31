@@ -54,6 +54,8 @@ async function main() {
 
   // The one that started this: npm, pnpm, yarn or bun.
   const manager = /^(npm|pnpm|yarn|bun)\//.exec(process.env.npm_config_user_agent ?? '')?.[1] ?? 'npm'
+  // Only npm needs dashes in front of what a script gets.
+  const script = (name) => `${manager} run ${name}${manager === 'npm' && name === 'cms' ? ' --' : ''}`
   let ready = false
   if (values.install) {
     console.log(`\nInstalling with ${manager}…`)
@@ -61,14 +63,14 @@ async function main() {
     // Only fixed words go through a shell, which Windows needs to find these commands.
     if (!run(manager, ['install'], { shell: process.platform === 'win32' })) throw new Problem(`Installing did not work. The files are in ${folder}: run "${manager} install" there to try again`)
     const tool = (script, ...args) => run(process.execPath, [join(target, 'node_modules', script), ...args])
-    if (values.example && !tool('tsx/dist/cli.mjs', 'scripts/seed.ts')) throw new Problem('The example content could not be added. Run "npm run seed" to try again')
+    if (values.example && !tool('tsx/dist/cli.mjs', 'scripts/seed.ts')) throw new Problem('The example content could not be added. Run "' + script('seed') + '" to try again')
     ready = !!email && tool('iku-cms/bin/iku-cms.js', 'user:create', '--email', email)
   }
 
   const steps = [`cd ${relative(process.cwd(), target) || '.'}`]
-  if (!values.install) steps.push(`${manager} install`, ...(values.example ? ['npm run seed'] : []))
-  if (!ready) steps.push(`npm run cms -- user:create --email ${email ?? 'you@example.com'}`)
-  console.log(`\nNext:\n${[...steps, 'npm run dev'].map((step) => `  ${step}`).join('\n')}\n\nThe site is on http://localhost:3000, and the studio on /admin`)
+  if (!values.install) steps.push(`${manager} install`, ...(values.example ? [script('seed')] : []))
+  if (!ready) steps.push(`${script('cms')} user:create --email ${email ?? 'you@example.com'}`)
+  console.log(`\nNext:\n${[...steps, script('dev')].map((step) => `  ${step}`).join('\n')}\n\nThe site is on http://localhost:3000, and the studio on /admin`)
 }
 
 try { await main() } catch (error) {

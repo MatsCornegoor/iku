@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@portabletext/react": "^8.0.3",
-    "iku-cms": "^0.1.0",
+    "iku-cms": "workspace:^",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
@@ -27,6 +27,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "fflate": "^0.8.4",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"

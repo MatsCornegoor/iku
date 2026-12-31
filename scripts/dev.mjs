@@ -2,8 +2,8 @@
 import { spawn } from 'node:child_process'
 import { existsSync, watch } from 'node:fs'
 
-const start = (args, options) => spawn('npx', args, { stdio: 'inherit', ...options })
-if (!existsSync('packages/iku/dist/studio.css')) await new Promise((done) => spawn('npm', ['run', 'build', '-w', 'iku-cms'], { stdio: 'inherit' }).on('close', done))
+const start = (args, options) => spawn('pnpm', ['exec', ...args], { stdio: 'inherit', ...options })
+if (!existsSync('packages/iku/dist/studio.css')) await new Promise((done) => spawn('pnpm', ['--filter', 'iku-cms', 'run', 'build'], { stdio: 'inherit' }).on('close', done))
 const children = [
   start(['tsc', '--watch', '--preserveWatchOutput'], { cwd: 'packages/iku' }),
   start(['next', 'dev', ...process.argv.slice(2)], { cwd: 'apps/demo' }),

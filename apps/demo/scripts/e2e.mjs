@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 const SHARDS = 3
 const args = process.argv.slice(2)
 const runs = Array.from({ length: SHARDS }, (_, i) => new Promise((done) => {
-  const child = spawn('npx', ['playwright', 'test', `--shard=${i + 1}/${SHARDS}`, '--pass-with-no-tests', ...args], { env: { ...process.env, E2E_PORT: String(3111 + i) } })
+  const child = spawn('pnpm', ['exec', 'playwright', 'test', `--shard=${i + 1}/${SHARDS}`, '--pass-with-no-tests', ...args], { env: { ...process.env, E2E_PORT: String(3111 + i) } })
   let output = ''
   child.stdout.on('data', (d) => { output += d })
   child.stderr.on('data', (d) => { output += d })

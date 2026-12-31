@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "description": "A small CMS for Next.js, inspired by Sanity's content model and easy to migrate from it. Content is JSON in SQLite, Turso or libSQL.",
   "license": "MIT",
+  "author": "Mats Cornegoor (https://github.com/MatsCornegoor)",
+  "homepage": "https://github.com/MatsCornegoor/iku#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/MatsCornegoor/iku.git", "directory": "packages/iku" },
+  "bugs": "https://github.com/MatsCornegoor/iku/issues",
   "type": "module",
   "keywords": [
     "cms",
@@ -67,7 +71,7 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "prepack": "npm run build"
+    "prepack": "node scripts/build.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.150",

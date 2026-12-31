@@ -2,7 +2,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defineConfig } from '@playwright/test'
 
-// Runs against the production build (`npm run build` first), because caching only behaves for real there.
+// Runs against the production build (`pnpm build` first), because caching only behaves for real there.
 // Each port gets its own copy of the app and its own database: the page cache is written to the app
 // folder, so shards running side by side would otherwise see each other's pages.
 const port = Number(process.env.E2E_PORT ?? 3111)
@@ -16,7 +16,7 @@ const claude = `http://localhost:${port + 300}`
 // The second server runs in developer mode and asks for sign-in codes, on a port 100 higher.
 const outbox = `http://localhost:${port + 200}`
 const server = (port: number, data: string, env: Record<string, string> = {}) => ({
-  command: `rm -rf "${data}" && mkdir -p "${data}" && cp -R .next/standalone "${data}/app" && npm run -s seed && npm run -s cms -- user:create --email admin@example.com --name Ada && node "${data}/app/apps/demo/server.js"`,
+  command: `rm -rf "${data}" && mkdir -p "${data}" && cp -R .next/standalone "${data}/app" && pnpm -s run seed && pnpm -s run cms user:create --email admin@example.com --name Ada && node "${data}/app/apps/demo/server.js"`,
   url: `http://localhost:${port}/api/cms/health`,
   reuseExistingServer: false,
   stdout: 'ignore' as const,

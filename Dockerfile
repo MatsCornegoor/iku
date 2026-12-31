@@ -1,23 +1,24 @@
 FROM node:24-alpine AS deps
 WORKDIR /app
-COPY package.json package-lock.json ./
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/iku/package.json packages/iku/
 COPY packages/create-iku/package.json packages/create-iku/
-# npm only links the command when its file is there.
+# pnpm only links the command when its file is there.
 COPY packages/iku/bin packages/iku/bin
 COPY apps/demo/package.json apps/demo/
-RUN npm ci --no-audit --no-fund
+RUN pnpm install --frozen-lockfile
 
 # Also the image for command-line tools: docker compose run --rm tools <command>
 FROM deps AS tools
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY . .
-RUN npm run build -w iku-cms
+RUN pnpm --filter iku-cms run build
 WORKDIR /app/apps/demo
 ENTRYPOINT ["npx", "iku-cms"]
 
 FROM tools AS build
-RUN npm run build
+RUN pnpm run build
 
 FROM node:24-alpine AS app
 WORKDIR /app

@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "description": "Starts a Next.js website with Iku, a small CMS inspired by Sanity's content model.",
   "license": "MIT",
+  "author": "Mats Cornegoor (https://github.com/MatsCornegoor)",
+  "homepage": "https://github.com/MatsCornegoor/iku/tree/main/packages/create-iku#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/MatsCornegoor/iku.git", "directory": "packages/create-iku" },
+  "bugs": "https://github.com/MatsCornegoor/iku/issues",
   "type": "module",
   "keywords": ["create", "nextjs", "cms", "starter", "iku"],
   "engines": { "node": ">=22" },
@@ -11,7 +15,7 @@
   "publishConfig": { "access": "public" },
   "scripts": {
     "build": "node scripts/template.mjs",
-    "test": "npm run -s build && node --test tests/*.test.mjs",
-    "prepack": "npm run build"
+    "test": "node scripts/template.mjs && node --test tests/*.test.mjs",
+    "prepack": "node scripts/template.mjs"
   }
 }

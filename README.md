@@ -38,18 +38,19 @@ Iku puts an editing studio inside your own Next.js site, on `/admin`. Content li
 You need Node.js 22 or newer. This makes a website with a studio and example content:
 
 ```sh
-npm create iku@latest my-site
+npm create iku@latest my-site    # or: pnpm create iku my-site
 ```
 
 To add Iku to a Next.js site you already have, run `npm install iku-cms` and `npx iku-cms init` there. Or try the example site from this repository:
 
 ```sh
 git clone https://github.com/MatsCornegoor/iku.git && cd iku
-npm install
-npm run build -w iku-cms
-npm run seed -w demo                                  # example content
-npm run cms user:create -- --email you@example.com    # prints a password
-npm run dev                                           # site on /, studio on /admin
+corepack enable                                 # once, for pnpm
+pnpm install
+pnpm --filter iku-cms run build
+pnpm --filter demo run seed                     # example content
+pnpm cms user:create --email you@example.com    # prints a password
+pnpm dev                                        # site on /, studio on /admin
 ```
 
 Define your content, and read it:
@@ -93,21 +94,23 @@ Documents, drafts, ids, references, images and queries come along. Inputs made w
 
 ## Working on Iku
 
-The CMS is in [`packages/iku`](packages/iku), the starter in [`packages/create-iku`](packages/create-iku), the example site in [`apps/demo`](apps/demo), and ideas and logos in [`docs`](docs).
+This repository uses pnpm. The CMS is in [`packages/iku`](packages/iku), the starter in [`packages/create-iku`](packages/create-iku), the example site in [`apps/demo`](apps/demo), and the logos in [`docs`](docs).
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | The demo, rebuilding the package while you edit it |
-| `npm test`, `npm run typecheck` | Unit tests and types |
-| `npm run build && npm run test:e2e` | Browser tests on the production build |
-| `npm run cms doctor` | Checks the demo's settings, database and content |
-| `npm run seed -w demo -- --replace` | Puts the demo's example content back |
+| `pnpm dev` | The demo, rebuilding the package while you edit it |
+| `pnpm test`, `pnpm typecheck` | Unit tests and types |
+| `pnpm build && pnpm test:e2e` | Browser tests on the production build |
+| `pnpm cms doctor` | Checks the demo's settings, database and content |
+| `pnpm --filter demo run seed --replace` | Puts the demo's example content back |
 | `docker compose up -d` | The demo with a libsql-server. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` first |
 
-To test on a libsql-server: `TEST_LIBSQL_URL=http://127.0.0.1:8080 npm test -- --no-file-parallelism`. **This drops all tables there first.**
+To test on a libsql-server: `TEST_LIBSQL_URL=http://127.0.0.1:8080 pnpm --filter iku-cms run test --no-file-parallelism`. **This drops all tables there first.**
+
+GitHub runs the types, unit tests and browser tests on every push to `main` and on pull requests. Found a security problem? [Report it privately](SECURITY.md).
 
 ## Licence
 
-[MIT](packages/iku/LICENSE). Iku is an independent project, not made or endorsed by Sanity. It builds on [shadcn/ui](https://ui.shadcn.com), [Lucide](https://lucide.dev), [`groq-js`](https://github.com/sanity-io/groq-js) and [`@portabletext/editor`](https://github.com/portabletext/editor), with thanks to the makers; see the [notices](packages/iku/THIRD-PARTY-NOTICES.md).
+[MIT](LICENSE). Iku is an independent project, not made or endorsed by Sanity. It builds on [shadcn/ui](https://ui.shadcn.com), [Lucide](https://lucide.dev), [`groq-js`](https://github.com/sanity-io/groq-js) and [`@portabletext/editor`](https://github.com/portabletext/editor), with thanks to the makers; see the [notices](packages/iku/THIRD-PARTY-NOTICES.md).
 
 The name comes from Iku-Turso, the sea monster of Finnish mythology that Turso is named after too.

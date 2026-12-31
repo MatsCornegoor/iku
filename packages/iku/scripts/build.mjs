@@ -8,7 +8,7 @@ import { promisify } from 'node:util'
 import postcss from 'postcss'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
-const run = (command, args) => promisify(execFile)('npx', ['--no-install', command, ...args]).catch((error) => { throw new Error(`${command} failed:\n${error.stdout}${error.stderr}`) })
+const run = (command, args) => promisify(execFile)(join('node_modules/.bin', command), args).catch((error) => { throw new Error(`${command} failed:\n${error.stdout}${error.stderr}`) })
 const SCOPE = ':is(.studio, .studio *)'
 
 /** Limits a selector to the studio, so that none of this CSS can reach the site around it. */

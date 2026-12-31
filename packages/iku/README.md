@@ -14,6 +14,8 @@ A new website, with pages, posts and example content:
 npm create iku@latest my-site
 ```
 
+pnpm, yarn and bun work too: start with `pnpm create iku my-site`, and use `pnpm` where it says `npm` or `npx` below.
+
 Or in a Next.js site you already have:
 
 ```sh

@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url'
 
 const folder = mkdtempSync(join(tmpdir(), 'create-iku-'))
 after(() => rmSync(folder, { recursive: true, force: true }))
-const create = (...args) => spawnSync(process.execPath, [fileURLToPath(new URL('../bin/create-iku.js', import.meta.url)), ...args], { cwd: folder, encoding: 'utf8' })
+const createWith = (manager, ...args) => spawnSync(process.execPath, [fileURLToPath(new URL('../bin/create-iku.js', import.meta.url)), ...args], { cwd: folder, encoding: 'utf8', env: { ...process.env, npm_config_user_agent: `${manager}/1.0.0` } })
+const create = (...args) => createWith('npm', ...args)
 
 test('writes a site with its own name', () => {
   const { status, stdout } = create('Bakery-west', '--no-install')
@@ -21,6 +22,12 @@ test('writes a site with its own name', () => {
   assert.match(read('.gitignore'), /^data\/$/m)
   for (const file of ['tests', 'playwright.config.ts', '_gitignore', 'data', '.env']) assert.ok(!existsSync(join(folder, 'Bakery-west', file)), file)
   assert.ok(!spawnSync('grep', ['-rl', 'Iku Journal', join(folder, 'Bakery-west')], { encoding: 'utf8' }).stdout)
+})
+
+test('explains the next steps for the package manager that started it', () => {
+  const { stdout } = createWith('pnpm', 'with-pnpm', '--no-install')
+  assert.match(stdout, /pnpm install\n +pnpm run seed\n +pnpm run cms user:create --email/)
+  assert.match(readFileSync(join(folder, 'with-pnpm', 'pnpm-workspace.yaml'), 'utf8'), /esbuild: false/)
 })
 
 test('keeps code out of the name', () => {

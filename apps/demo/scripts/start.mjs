@@ -1,5 +1,5 @@
 // The standalone server changes its working directory, so relative paths are resolved here first.
-// That way `npm start`, `npm run dev` and `npx iku-cms` all use the same database and media folder.
+// That way `pnpm start`, `pnpm dev` and `npx iku-cms` all use the same database and media folder.
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
