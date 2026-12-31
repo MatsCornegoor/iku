@@ -1,32 +1,22 @@
 <p align="center">
-
   <picture>
-
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/logo/iku.svg">
-
     <source media="(prefers-color-scheme: dark)" srcset="docs/logo/iku-dark.gif">
-
     <img src="docs/logo/iku.gif" alt="Iku, a stack of three layers with a face, sways and blinks" width="200">
-
   </picture>
-
 </p>
 
 <h1 align="center">Iku</h1>
 
 <p align="center">
-
   A small CMS for Next.js, made for portfolios and small sites.<br>
   JSON content on Turso and S3, with an easy migration from Sanity.
-
 </p>
 
 <p align="center">
-
   <a href="#quick-start">Quick start</a> ·
   <a href="packages/iku/README.md">Manual</a> ·
   <a href="#moving-from-sanity">Moving from Sanity</a>
-
 </p>
 
 ![The studio: the content on the left, the chat in the middle and the website on the right](docs/images/studio.png)
