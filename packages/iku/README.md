@@ -15,10 +15,10 @@ Needs Next.js 16 with the App Router, React 19 and Node.js 22 or newer.
 A new website, with pages, posts and example content:
 
 ```sh
-npm create iku@latest my-site
+npm create iku-cms@latest my-site
 ```
 
-pnpm, yarn and bun work too: start with `pnpm create iku my-site`, and use `pnpm` where it says `npm` or `npx` below.
+pnpm, yarn and bun work too: start with `pnpm create iku-cms my-site`, and use `pnpm` where it says `npm` or `npx` below.
 
 Or in a Next.js site you already have:
 

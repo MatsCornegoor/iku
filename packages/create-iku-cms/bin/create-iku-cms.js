@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Starts a website with Iku: npm create iku my-site
+// Starts a website with Iku: npm create iku-cms my-site
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
-const HELP = `Usage: npm create iku@latest [folder] -- [options]
+const HELP = `Usage: npm create iku-cms@latest [folder] -- [options]
 
   --name "My site"         The name of the site
   --email you@example.com  Makes your account

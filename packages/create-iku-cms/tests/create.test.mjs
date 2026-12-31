@@ -6,9 +6,9 @@ import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const folder = mkdtempSync(join(tmpdir(), 'create-iku-'))
+const folder = mkdtempSync(join(tmpdir(), 'create-iku-cms-'))
 after(() => rmSync(folder, { recursive: true, force: true }))
-const createWith = (manager, ...args) => spawnSync(process.execPath, [fileURLToPath(new URL('../bin/create-iku.js', import.meta.url)), ...args], { cwd: folder, encoding: 'utf8', env: { ...process.env, npm_config_user_agent: `${manager}/1.0.0` } })
+const createWith = (manager, ...args) => spawnSync(process.execPath, [fileURLToPath(new URL('../bin/create-iku-cms.js', import.meta.url)), ...args], { cwd: folder, encoding: 'utf8', env: { ...process.env, npm_config_user_agent: `${manager}/1.0.0` } })
 const create = (...args) => createWith('npm', ...args)
 
 test('writes a site with its own name', () => {

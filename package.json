@@ -10,7 +10,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "pnpm --filter iku-cms run build && pnpm --filter demo run build",
     "typecheck": "pnpm --filter iku-cms run typecheck && pnpm --filter demo run typecheck",
-    "test": "pnpm --filter iku-cms run test && pnpm --filter create-iku run test",
+    "test": "pnpm --filter iku-cms run test && pnpm --filter create-iku-cms run test",
     "test:e2e": "pnpm --filter demo run test:e2e",
     "cms": "pnpm -s --filter demo run cms"
   }

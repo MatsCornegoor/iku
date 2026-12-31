@@ -1,9 +1,9 @@
-# create-iku
+# create-iku-cms
 
 Starts a Next.js website with [Iku](https://www.npmjs.com/package/iku-cms) in it: pages, posts, a studio on `/admin` and example content.
 
 ```sh
-npm create iku@latest my-site
+npm create iku-cms@latest my-site
 ```
 
 It asks for your email address, installs everything, and prints the password of your account. Then run `npm run dev`.

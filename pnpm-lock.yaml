@@ -240,7 +240,7 @@ importers:
         specifier: ^7.1.2
         version: 7.1.2
 
-  packages/create-iku: {}
+  packages/create-iku-cms: {}
 
   packages/iku:
     dependencies:

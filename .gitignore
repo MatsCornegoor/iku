@@ -14,8 +14,8 @@ playwright-report/
 next-env.d.ts
 .DS_Store
 
-# Made from the demo by packages/create-iku/scripts/template.mjs
-packages/create-iku/template/
+# Made from the demo by packages/create-iku-cms/scripts/template.mjs
+packages/create-iku-cms/template/
 
 # Copies of client projects to try things on. Never commit these.
 temp/

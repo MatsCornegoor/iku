@@ -39,7 +39,7 @@ Iku puts an editing studio inside your own Next.js site, on `/admin`. There is n
 You need Node.js 22 or newer. This makes a website with a studio and example content:
 
 ```sh
-npm create iku@latest my-site    # or: pnpm create iku my-site
+npm create iku-cms@latest my-site    # or: pnpm create iku-cms my-site
 ```
 
 To add Iku to a Next.js site you already have, run `npm install iku-cms` and `npx iku-cms init`. The [manual](packages/iku/README.md) covers the rest: the studio, the assistant, previews, settings and deploying.
@@ -59,7 +59,7 @@ Documents, drafts, ids, references, images and queries come along. Inputs made w
 
 ## Working on Iku
 
-This repository uses pnpm. The CMS is in [`packages/iku`](packages/iku), the starter in [`packages/create-iku`](packages/create-iku), the example site in [`apps/demo`](apps/demo), and the logos in [`docs`](docs).
+This repository uses pnpm. The CMS is in [`packages/iku`](packages/iku), the starter in [`packages/create-iku-cms`](packages/create-iku-cms), the example site in [`apps/demo`](apps/demo), and the logos in [`docs`](docs).
 
 
 | Command                                 | What it does                                                                |

@@ -3,7 +3,7 @@ WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/iku/package.json packages/iku/
-COPY packages/create-iku/package.json packages/create-iku/
+COPY packages/create-iku-cms/package.json packages/create-iku-cms/
 # pnpm only links the command when its file is there.
 COPY packages/iku/bin packages/iku/bin
 COPY apps/demo/package.json apps/demo/
