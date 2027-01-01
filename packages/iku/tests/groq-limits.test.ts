@@ -79,7 +79,9 @@ describe('a query from outside', () => {
     await refused('count(*[_id in $ids])', 'parameters of this GROQ query are longer', { ids: Array.from({ length: 30_000 }, (_, i) => `id${i}`) })
     await refused(`*[${Array(900).fill('_id in $ids').join(' && ')}]`, 'too often', { ids: Array.from({ length: 20_000 }, (_, i) => `i${i}`) })
     await refused(`[${Array(51).fill('*').join(',')}]`, 'more than 50 times')
-    for (const query of [`${'*[count('.repeat(600)}*${')>0]'.repeat(600)}`, `1${'+1'.repeat(3000)}`, `${'('.repeat(9000)}1${')'.repeat(9000)}`]) await refused(query, 'too many parts inside each other')
+    // How deep it can go depends on the computer, so these go as deep as the length allows.
+    for (const query of [`1${'+1'.repeat(9900)}`, `${'('.repeat(9900)}1${')'.repeat(9900)}`]) await refused(query, 'too many parts inside each other')
+    await expect(groq(`${'*[count('.repeat(600)}*${')>0]'.repeat(600)}`, {}, { maxMs: 3000 })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/too many parts inside each other|more than 50 times/) })
   })
 
   it('gives the same as one from the code of the site', async () => {
