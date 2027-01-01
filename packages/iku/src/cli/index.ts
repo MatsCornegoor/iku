@@ -25,6 +25,7 @@ const { positionals: [command, ...rest], values } = parseArgs({
     types: { type: 'string' }, 'skip-types': { type: 'string' },
     group: { type: 'string', default: 'default' }, location: { type: 'string', default: 'ams' }, 'with-media': { type: 'boolean', default: false }, public: { type: 'boolean', default: false },
     check: { type: 'boolean', default: false }, out: { type: 'string' },
+    publish: { type: 'boolean', default: false }, json: { type: 'boolean', default: false },
   },
 })
 
@@ -173,6 +174,21 @@ const commands: Record<string, { help: string; run: () => Promise<void> }> = {
           console.log('If the site is already running, publish any document to refresh its cached pages')
         } finally { cms.db.close() }
       } finally { await data.cleanup() }
+    },
+  },
+  'content:model': {
+    help: 'Explain the document types and fields of this project, and how to write a folder for content:apply. Needs no database',
+    async run() {
+      const { folderModel } = await import('./content-model.js')
+      console.log(folderModel(await loadConfig(values.config)))
+    },
+  },
+  'content:apply': {
+    help: `<folder>   Fill the site with the documents (.json) and images in a folder, as drafts. Running it again only changes what is different
+                [--dry-run] only report   [--publish] also put them online   [--replace] overwrite what was changed in the studio   [--json] output for programs`,
+    async run() {
+      const { contentApply } = await import('./content.js')
+      if (!(await contentApply(rest[0], () => loadConfig(values.config), { json: values.json, dryRun: values['dry-run'], publish: values.publish, replace: values.replace }))) process.exitCode = 1
     },
   },
   'media:rebase': {
