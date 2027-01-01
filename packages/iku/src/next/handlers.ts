@@ -3,6 +3,7 @@ import { cookies, draftMode } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import type { Session } from '../core/auth.js'
+import { PUBLIC_EXPAND } from '../core/content-store.js'
 import { AppError, badRequest, notFound } from '../core/errors.js'
 import { MEDIA_CHOICES, type MediaQuery } from '../core/media-store.js'
 import type { Perspective } from '../core/query.js'
@@ -80,14 +81,14 @@ const ROUTES: [method: string, path: string, access: Access, handler: Handler][]
     publicType(cms, type)
     const query = readQuery(request.nextUrl.searchParams)
     const visitor = countRequest(cms, request)
-    const read = () => cms.content.query({ ...query, type, perspective: 'published', publicOnly: true })
+    const read = () => cms.content.query({ ...query, type, perspective: 'published', publicOnly: true, limits: PUBLIC_EXPAND })
     return NextResponse.json(await (query.search ? timed([[searching, 'everyone'], ...(visitor ? [[visitorSearching, visitor] as [Budget, string]] : [])], read) : read()), PUBLIC)
   }],
   ['GET', 'content/*/*', 'public', async ({ request, params: [type, slug], cms }) => {
     publicType(cms, type)
     countRequest(cms, request)
     const { expand } = readQuery(request.nextUrl.searchParams)
-    const { items } = await cms.content.query({ type, filter: { slug }, limit: 1, expand, perspective: 'published', publicOnly: true })
+    const { items } = await cms.content.query({ type, filter: { slug }, limit: 1, expand, perspective: 'published', publicOnly: true, limits: PUBLIC_EXPAND })
     if (!items[0]) throw notFound()
     return NextResponse.json(items[0], PUBLIC)
   }],
@@ -156,7 +157,7 @@ const ROUTES: [method: string, path: string, access: Access, handler: Handler][]
   ['GET', 'documents/*/translations', 'editor', async ({ params: [id], cms }) => ({
     items: (await cms.content.translationsOf(id)).map((r) => ({ id: r.id, language: r.draft.language, status: r.status, document: { _id: r.id, _type: r.type, language: r.draft.language, slug: r.draft.slug, title: r.draft.title } })),
   })],
-  ['POST', 'documents/*/translations', 'editor', async ({ request, params: [id], cms, user }) => cms.content.translate(id, (await body(request, z.object({ language: z.string().max(40) }))).language, user.id)],
+  ['POST', 'documents/*/translations', 'editor', async ({ request, params: [id], cms, user }) => cms.content.translate(id, (await body(request, z.object({ language: z.string().max(40) }))).language, user)],
   ['GET', 'documents/*/versions', 'editor', async ({ params: [id], cms }) => ({ items: await cms.content.versions(id) })],
   ['GET', 'documents/*/versions/*', 'editor', async ({ params: [id, version], cms }) => {
     if (!/^\d{1,15}$/.test(version)) throw notFound('Version')
