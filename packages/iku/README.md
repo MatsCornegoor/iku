@@ -57,7 +57,7 @@ defineType({
 - **Field types:** string, text, number, boolean, date, datetime, url, email, slug, geopoint, image, file, reference, object, array, block (rich text), and your own named types.
 - **Per field:** `validation`, `initialValue`, `hidden`, `readOnly`, `group`, `fieldset`, and `components` to replace or wrap its `input`, `field`, `item` or `preview`.
 - **Who may change what:** `readOnly: ({ currentUser }) => currentUser?.role !== 'admin'` keeps editors from changing a field, or a whole type. The API checks this too, also for the assistant and MCP. Publishing counts as changing: what an admin changed in such a field waits in the draft until an admin publishes it. With `hidden`, such a rule also keeps editors from changing the field.
-- **`hidden` does not keep anything secret.** It only leaves a field out of the form. Editors can read its value through the API, and once published **anyone can**, through the [public API](#reading-content), unless the type has `publicApi: false`.
+- **`hidden` does not keep anything secret.** It only leaves a field out of the form. Editors can read its value through the API, and once published **anyone can**, through the [public API](#the-public-api), unless the type has `publicApi: false`.
 - **Validation** runs while typing and again on the server before publishing. Drafts may be incomplete.
 - **`indexedFields`** in the config adds a virtual column and index for fields you filter or sort on.
 - **`routes`** says where documents live on the site: `{ page: '', post: 'blog' }`.
@@ -337,6 +337,23 @@ const post = await fetchContent(`*[_type == "post" && slug.current == $slug][0]{
 - `now()` in a cached query keeps the time at which it was cached.
 - For large collections, the JSON form runs entirely in the database: `fetchContent({ type, filter, order, limit, expand })`.
 
+### Types
+
+```sh
+npx iku-cms types    # writes iku-types.ts next to iku.config.ts
+```
+
+Results then have the right type, without anything else to import: `post.titel` is an error in your editor and in `tsc`. The command also checks the queries themselves, and gives the file and line of fields and types that do not exist. Run it again after changing content types or queries. Without the file, every result is `any`.
+
+- **Which queries:** those in `defineQuery('…')`, and texts written directly in `fetchContent(…)` or `client.fetch(…)`. They may contain `${constants}`, also from other files. Queries in `` groq`…` `` are checked too, but their results stay `any`, because TypeScript does not see the exact text. Use `defineQuery` instead.
+- **`fetchContent({ type, expand })`** is typed by `type`, with documents in the places that `expand` names. When either is not written out, such as `type: someVariable`, the result has any fields. Field names in `filter`, `order` and `expand` are not checked.
+- **Your own fields can always be missing,** also with `required()`: previews show unfinished drafts, and older documents may be from before a rule. So write `post.title ?? ''`. In GROQ results they are `null`, in the JSON form `undefined`.
+- **A followed reference can be `null`,** and so can each item of a list of them. `list` options become a choice of those values.
+- **Types by name:** `import type { Post, PostQueryResult } from './iku-types'`, the second for `const postQuery = defineQuery(…)`.
+- **Commit the file,** so that a fresh copy of the project and your editor have the types at once. Let CI run `npx iku-cms types --check`. It writes nothing, and ends with 2 when the file is out of date, or 1 when a query has a mistake. To never forget it: `"typecheck": "iku-cms types && tsc --noEmit"`.
+
+### The public API
+
 From elsewhere, use the public read-only API:
 
 ```
@@ -375,7 +392,7 @@ Running it again adds what is new and leaves existing documents alone, so your e
 
 - **Translations:** if you used the document internationalization plugin, set `translations` before importing: the links between versions are kept.
 - **Images:** alternative texts, titles, descriptions and credits come along, but not the tags and folders of `sanity-plugin-media`.
-- **Types:** for result types, run `sanity typegen` once, and change `declare module "@sanity/client"` to `declare module "iku-cms"` in the generated file.
+- **Types:** run `npx iku-cms types` instead of `sanity typegen`; see [Types](#types). A file that `sanity typegen` made also keeps working, with `declare module "@sanity/client"` changed to `declare module "iku-cms"`. A query in both gets its type from Iku.
 
 Not carried over: version history, comments, scheduled releases, Sanity plugins, and inputs built with `@sanity/ui`.
 
@@ -386,6 +403,7 @@ Not carried over: version history, comments, scheduled releases, Sanity plugins,
 | Command | What it does |
 | --- | --- |
 | `doctor` | Checks settings, database, storage, broken references, and published content against the schema |
+| `types` | Makes [TypeScript types](#types) for content and queries, and reports mistakes in queries |
 | `user:create`, `export`, `import` | Accounts, and moving everything to another database |
 | `content:model`, `content:apply` | [Filling a site from a folder](#filling-a-site-from-a-folder) |
 | `schemas:sanity`, `import:sanity` | See above |

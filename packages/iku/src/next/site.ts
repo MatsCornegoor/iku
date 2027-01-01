@@ -1,8 +1,8 @@
 import { draftMode } from 'next/headers'
 import { revalidateTag, unstable_cache } from 'next/cache'
 import { pathFor, type ResolvedConfig } from '../core/config.js'
-import type { ContentDocument } from '../core/content-store.js'
-import type { GroqResult } from '../core/groq-types.js'
+import type { IkuDocuments } from '../index.js'
+import type { ContentResult, GroqResult } from '../core/groq-types.js'
 import type { GroqParams } from '../core/groq.js'
 import { isObject } from '../core/paths.js'
 import type { Perspective, QueryOptions } from '../core/query.js'
@@ -10,6 +10,11 @@ import { currentUser, type GetCms } from './http.js'
 
 const TAG = 'iku-cms'
 export type SiteQuery = QueryOptions & { expand?: string[] }
+/**
+ * Once types are made, a `type` that is written out has to exist. Any other text is allowed. This starts
+ * with `Type`, because TypeScript would otherwise already work it out while building this package.
+ */
+export type KnownType<Type extends string> = string extends Type ? unknown : [keyof IkuDocuments] extends [never] ? unknown : [Type] extends [keyof IkuDocuments] ? unknown : { type: keyof IkuDocuments | (keyof IkuDocuments)[] }
 
 /** Marks documents, and those inside them, so `editable()` adds its attributes. Only ever done for drafts. */
 function markEditable<T>(value: T): T {
@@ -54,7 +59,7 @@ export function createSite(getCms: GetCms, config: ResolvedConfig) {
    * parameters, or an object with `type`, `filter`, `order` and so on.
    */
   async function fetchContent<const Query extends string>(query: Query, params?: GroqParams): Promise<GroqResult<Query>>
-  async function fetchContent(options: SiteQuery): Promise<{ items: ContentDocument[]; total: number }>
+  async function fetchContent<const Type extends string = string, const Path extends string = never>(options: Omit<SiteQuery, 'type' | 'expand'> & { type?: Type | Type[]; expand?: Path[] } & KnownType<Type>): Promise<{ items: ContentResult<Type, Path>[]; total: number }>
   async function fetchContent(query: string | SiteQuery, params: GroqParams = {}): Promise<any> {
     const preview = await isPreviewing()
     if (typeof query === 'string') {
