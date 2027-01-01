@@ -36,7 +36,7 @@ function describe(type: SchemaType, seen: string[] = []): string {
   }
 }
 
-const describeDocument = (type: SchemaType) => [
+export const describeDocument = (type: SchemaType) => [
   `## ${type.name} (${type.title})`, ...(type.description ? [type.description] : []),
   ...type.fields.filter((f) => f.type.hidden !== true).map((f) => `- ${f.name}${isRequired(f.type) ? ' (required)' : ''}${f.type.readOnly === true ? ' (read-only)' : ''}: ${describe(f.type)}${f.type.description ? `. ${f.type.description}` : ''}`),
 ].join('\n')

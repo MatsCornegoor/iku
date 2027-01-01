@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Row } from '@libsql/client'
 import { slugOf } from './config.js'
-import type { Db } from './db.js'
+import { type Db, isConstraintError } from './db.js'
 import { AppError, badRequest, conflict, notFound } from './errors.js'
 import { isObject, type Path, pathToString } from './paths.js'
 import type { Scope } from './groq.js'
@@ -44,8 +44,12 @@ const SYSTEM_SIZE = 300
 type Who = CurrentUser | string
 const idOf = (who: Who | undefined) => typeof who === 'object' ? who.id : who
 
-const MAX_BYTES = 2_000_000
-const ID = /^(?!drafts\.|versions\.)[A-Za-z0-9_][\w.-]{0,127}$/
+export const MAX_BYTES = 2_000_000
+export const ID = /^(?!drafts\.|versions\.)[A-Za-z0-9_][\w.-]{0,127}$/
+/** Starts the `rev` of everything that `applyAll` wrote. Any other change gives a document another `rev`. */
+export const APPLIED = 'apply-'
+/** `rev` is that of the document it was compared with, or null for a new one. */
+export interface AppliedDocument { id: string; draft: Json; rev: string | null; /** Whether the draft changes. */ write: boolean; publish: boolean }
 const iso = (time: number) => new Date(time).toISOString()
 
 const toRecord = (row: Row): DocumentRecord => ({
@@ -237,6 +241,17 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     return markers
   }
 
+  /** SQL that is true when another published document has the slug of this one. Null when that does not matter. */
+  function slugTaken(id: string, draft: Json): { sql: string; args: unknown[] } | null {
+    const slug = slugOf(draft)
+    const unique = schema.getDocument(draft._type)?.fields.find((f) => f.name === 'slug')?.type.options.unique
+    if (!slug || unique === false) return null
+    return {
+      sql: `EXISTS (SELECT 1 FROM documents o WHERE o.doc_type = ? AND o.published_slug = ? AND o.id <> ?${unique ? ' AND json_extract(o.published_json, ?) IS ?' : ''})`,
+      args: [draft._type, slug, id, ...(unique ? [`$.${unique}`, draft[unique] ?? null] : [])],
+    }
+  }
+
   async function publish(id: string, rev: string, currentUser?: CurrentUser): Promise<DocumentRecord> {
     const current = await get(id)
     if (current.rev !== rev) return lostRace(id)
@@ -248,21 +263,16 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     }
     const nextRev = randomUUID()
     const now = Date.now()
-    const slug = slugOf(current.draft)
-    const unique = root?.fields.find((f) => f.name === 'slug')?.type.options.unique
-    const guard = slug && unique !== false
-      ? { sql: ` AND NOT EXISTS (SELECT 1 FROM documents o WHERE o.doc_type = ? AND o.published_slug = ? AND o.id <> ?${unique ? ' AND json_extract(o.published_json, ?) IS ?' : ''})`,
-          args: [current.type, slug, id, ...(unique ? [`$.${unique}`, current.draft[unique] ?? null] : [])] }
-      : { sql: '', args: [] }
+    const taken = slugTaken(id, current.draft)
     const [updated] = await db.batch([
       // The slug is checked in the same statement, so two documents cannot claim it at once.
-      { sql: `UPDATE documents SET published_json = draft_json, published_at = ?, rev = ? WHERE id = ? AND rev = ?${guard.sql}`, args: [now, nextRev, id, rev, ...guard.args] },
+      { sql: `UPDATE documents SET published_json = draft_json, published_at = ?, rev = ? WHERE id = ? AND rev = ?${taken ? ` AND NOT ${taken.sql}` : ''}`, args: [now, nextRev, id, rev, ...(taken?.args ?? [])] },
       ...derivedStatements(id, nextRev, current.draft, current.draft),
       ...recorded({ id, rev: nextRev, kind: 'published', content: current.draft, userId: currentUser?.id, now, before: current }),
     ])
     if (!updated.rowsAffected) {
       if ((await get(id)).rev !== rev) return lostRace(id)
-      const message = `Another published ${current.type} already uses the slug "${slug}"`
+      const message = `Another published ${current.type} already uses the slug "${slugOf(current.draft)}"`
       throw new AppError(422, 'validation_failed', message, { markers: [{ level: 'error', path: ['slug'], message }] })
     }
     return get(id)
@@ -430,6 +440,55 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     return result
   }
 
+  /**
+   * Writes drafts and publishes them in one transaction: all of them, or none. So documents that refer to
+   * each other go online together. Like `importMany`, it does not validate, and `readOnly` does not count.
+   */
+  async function applyAll(changes: AppliedDocument[]): Promise<void> {
+    if (!changes.length) return
+    const existing = await getMany(changes.map((c) => c.id))
+    const now = Date.now()
+    /** Breaks off the whole transaction when the condition is true, as a draft cannot be empty. */
+    const stopIf = (condition: string, args: unknown[]) => ({ sql: `INSERT INTO documents (id, draft_json, rev, created_at, updated_at) SELECT '${APPLIED}stop', NULL, '', 0, 0 WHERE ${condition}`, args })
+    const last: ReturnType<typeof stopIf>[] = []
+    const statements = changes.flatMap(({ id, draft, rev, write, publish: goesLive }) => {
+      if (!ID.test(id)) throw badRequest(`Invalid document id "${id}"`)
+      const before = existing.get(id)
+      const json = JSON.stringify(draft)
+      let current = rev
+      const next = () => (current = `${APPLIED}${randomUUID()}`)
+      const own: { sql: string; args: unknown[] }[] = []
+      if (write) {
+        const old = current
+        const to = next()
+        own.push(
+          old === null
+            ? { sql: 'INSERT INTO documents (id, draft_json, rev, created_at, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING', args: [id, json, to, now, now] }
+            : { sql: 'UPDATE documents SET draft_json = ?, rev = ?, updated_at = ? WHERE id = ? AND rev = ?', args: [json, to, now, id, old] },
+          ...derivedStatements(id, to, draft, before?.published ?? null),
+          ...recorded({ id, rev: to, kind: 'imported', content: draft, now, before }),
+        )
+      }
+      if (goesLive) {
+        const old = current
+        const to = next()
+        own.push(
+          { sql: 'UPDATE documents SET published_json = draft_json, published_at = ?, rev = ? WHERE id = ? AND rev = ?', args: [now, to, id, old] },
+          ...derivedStatements(id, to, draft, draft),
+          ...recorded({ id, rev: to, kind: 'published', content: draft, now, before }),
+        )
+        // Only at the end, so that two documents can trade slugs.
+        const taken = slugTaken(id, draft)
+        if (taken) last.push(stopIf(taken.sql, taken.args))
+      }
+      return [...own, stopIf('NOT EXISTS (SELECT 1 FROM documents WHERE id = ? AND rev = ?)', [id, current])]
+    })
+    try { await db.batch([...statements, ...last]) } catch (error) {
+      if (!isConstraintError(error, 'draft_json')) throw error
+      throw conflict('rev_mismatch', 'Someone changed this content at the same moment, so no documents were written. Run this again')
+    }
+  }
+
   const toContent = (record: DocumentRecord, perspective: Perspective): ContentDocument => ({
     ...(perspective === 'published' ? record.published! : record.draft),
     _id: record.id, _type: record.type, _createdAt: iso(record.createdAt), // When a draft was last touched is nobody's business outside the studio.
@@ -521,7 +580,7 @@ export function createContentStore({ db, schema, indexedFields = [], translation
   const versions = (id: string) => listVersions(db, id)
   const version = (id: string, versionId: number) => versionContent(db, id, versionId)
 
-  return { refreshSearch, versions, version, restore, importMany, translate, translationsOf, find, get, getMany, save, validate, publish, unpublish, discard, remove, list, query, scan, backlinks }
+  return { refreshSearch, versions, version, restore, importMany, applyAll, translate, translationsOf, find, get, getMany, save, validate, publish, unpublish, discard, remove, list, query, scan, backlinks }
 }
 export type ContentStore = ReturnType<typeof createContentStore>
 

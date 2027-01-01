@@ -15,7 +15,8 @@ import { log } from './log.js'
 /** Where the app serves the API, and files kept on disk. */
 const API = '/api/cms'
 export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024
-const ALLOWED: Record<string, string> = {
+/** The types of files that can be uploaded, with their extension. */
+export const ALLOWED: Record<string, string> = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/avif': 'avif', 'image/svg+xml': 'svg',
   'image/heic': 'heic', 'image/tiff': 'tiff', 'image/x-icon': 'ico', 'video/quicktime': 'mov', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'font/woff2': 'woff2', 'font/woff': 'woff', 'text/vtt': 'vtt', 'application/json': 'json',
   'video/mp4': 'mp4', 'video/webm': 'webm', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'application/pdf': 'pdf', 'application/zip': 'zip',
