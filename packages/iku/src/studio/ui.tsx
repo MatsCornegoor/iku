@@ -5,6 +5,7 @@ import {
   type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ComponentProps, type ComponentType, createContext, type ReactElement, type ReactNode, type Ref, type RefObject, use, useCallback, useEffect, useId, useLayoutEffect, useRef, useState,
 } from 'react'
 import { createPortal } from 'react-dom'
+import type { ImageCrop, ImageHotspot } from '../core/image.js'
 import { Avatar as AvatarBase, AvatarFallback } from '../ui/avatar.js'
 import { Badge as BadgeBase } from '../ui/badge.js'
 import { buttonVariants } from '../ui/button.js'
@@ -12,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Select as SelectRoot, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.js'
 import { Tabs as TabsRoot, TabsList, TabsTrigger } from '../ui/tabs.js'
 import { Tooltip as TooltipRoot, TooltipContent, TooltipTrigger } from '../ui/tooltip.js'
+import { CroppedImage } from './cropped-image.js'
 
 export type IconType = string | ComponentType<any>
 /** An icon component, or an emoji. */
@@ -284,10 +286,10 @@ export function StatusDots({ status, hasChanges }: { status: 'draft' | 'publishe
   )
 }
 
-export function Thumb({ url, icon = FileIcon, hotspot, small }: { url?: string; icon?: IconType; hotspot?: { x: number; y: number }; small?: boolean }) {
+export function Thumb({ url, icon = FileIcon, crop, hotspot, small }: { url?: string; icon?: IconType; crop?: ImageCrop; hotspot?: ImageHotspot; small?: boolean }) {
   return (
     <span aria-hidden className={`grid shrink-0 place-items-center overflow-hidden rounded-md text-muted-foreground ${small ? 'size-5' : `size-9 ${url ? '' : 'shadow-[inset_0_0_0_1px_var(--line)]'}`}`}>
-      {url ? <img src={url} alt="" loading="lazy" className="size-full object-cover" style={hotspot && { objectPosition: `${hotspot.x * 100}% ${hotspot.y * 100}%` }} /> : <Icon icon={icon} />}
+      {url ? <CroppedImage url={url} crop={crop} hotspot={hotspot} loading="lazy" /> : <Icon icon={icon} />}
     </span>
   )
 }

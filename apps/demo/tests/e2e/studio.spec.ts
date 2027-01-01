@@ -145,7 +145,7 @@ test('builds a page from sections with an uploaded image', async ({ page }) => {
   await page.locator('input[type=file]').first().setInputFiles({ name: 'Team Photo.png', mimeType: 'image/png', buffer: PNG })
   const item = page.getByRole('dialog', { name: 'Edit Hero' })
   await expect(item.getByRole('img', { name: 'Team Photo.png' })).toBeVisible()
-  await item.getByRole('button', { name: 'Edit focal point' }).click()
+  await item.getByRole('button', { name: 'Crop and focal point' }).click()
   await page.getByRole('button', { name: /^Focal point/ }).press('ArrowRight')
   await page.keyboard.press('Escape')
   await item.getByLabel('Alternative text').fill('The team')

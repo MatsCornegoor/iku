@@ -121,7 +121,7 @@ export function ItemPreview({ member, item }: { member: SchemaType; item: any })
   return (
     <Preview
       type={member} value={item} title={fallback && preview.title.startsWith('Untitled ') ? fallback : preview.title} subtitle={preview.subtitle ?? member.title}
-      imageUrl={asset?.mimeType.startsWith('image/') ? asset.url : undefined} hotspot={preview.media?.hotspot}
+      imageUrl={asset?.mimeType.startsWith('image/') ? asset.url : undefined} crop={preview.media?.crop} hotspot={preview.media?.hotspot}
     />
   )
 }
