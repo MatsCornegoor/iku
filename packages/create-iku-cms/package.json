@@ -1,6 +1,6 @@
 {
   "name": "create-iku-cms",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Starts a Next.js website with Iku, a small, self-hosted CMS.",
   "license": "MIT",
   "author": "Mats Cornegoor (https://github.com/MatsCornegoor)",
