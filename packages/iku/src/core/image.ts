@@ -1,7 +1,7 @@
 /** How much is cut off each side, as a part of the image from 0 to 1. The same shape as in Sanity. */
-export interface ImageCrop { top: number; bottom: number; left: number; right: number }
+export interface ImageCrop { _type?: 'sanity.imageCrop'; top: number; bottom: number; left: number; right: number }
 /** The focal point, as a part of the whole image from 0 to 1. */
-export interface ImageHotspot { x: number; y: number }
+export interface ImageHotspot { _type?: 'sanity.imageHotspot'; x: number; y: number; width?: number; height?: number }
 /** An image field, as content returns it. Ask for its file in GROQ: `cover { ..., asset-> }`. */
 export interface ImageValue { asset?: any; crop?: Partial<ImageCrop> | null; hotspot?: Partial<ImageHotspot> | null; [field: string]: any }
 

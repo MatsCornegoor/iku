@@ -685,7 +685,7 @@ test('lets an app make a draft with a key, and opens its preview link after sign
   await page.getByLabel('Name').fill('Laptop')
   await page.getByRole('button', { name: 'Make key' }).click()
   const command = await page.getByLabel('Command for Claude Code', { exact: true }).innerText()
-  const [, url, key] = /^claude mcp add --transport http iku-journal (\S+) --header "Authorization: Bearer (iku_\S+)"$/.exec(command)!
+  const [, url, key] = /^claude mcp add --transport http iku-store (\S+) --header "Authorization: Bearer (iku_\S+)"$/.exec(command)!
   await page.getByRole('button', { name: 'Done' }).click()
   await expect(section).toContainText('Not used yet')
 

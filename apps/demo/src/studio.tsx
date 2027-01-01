@@ -8,6 +8,8 @@ export default createStudio(config, {
   plugins: [
     structureTool({
       structure: (S) => S.list().title('Content').items([
+        S.documentTypeListItem('product').title('Products'),
+        S.divider(),
         S.documentTypeListItem('page').title('Pages'),
         S.documentTypeListItem('post').title('Posts'),
         S.divider(),

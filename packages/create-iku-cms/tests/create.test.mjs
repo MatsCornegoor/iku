@@ -21,7 +21,7 @@ test('writes a site with its own name', () => {
   assert.match(read('next.config.ts'), /withIku/)
   assert.match(read('.gitignore'), /^data\/$/m)
   for (const file of ['tests', 'playwright.config.ts', '_gitignore', 'data', '.env']) assert.ok(!existsSync(join(folder, 'Bakery-west', file)), file)
-  assert.ok(!spawnSync('grep', ['-rl', 'Iku Journal', join(folder, 'Bakery-west')], { encoding: 'utf8' }).stdout)
+  assert.ok(!spawnSync('grep', ['-rl', 'Iku Store', join(folder, 'Bakery-west')], { encoding: 'utf8' }).stdout)
 })
 
 test('explains the next steps for the package manager that started it', () => {

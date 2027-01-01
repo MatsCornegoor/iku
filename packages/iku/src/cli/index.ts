@@ -24,6 +24,8 @@ const { positionals: [command, ...rest], values } = parseArgs({
     config: { type: 'string' }, project: { type: 'string' }, dataset: { type: 'string', default: 'production' }, 'dry-run': { type: 'boolean', default: false }, replace: { type: 'boolean', default: false },
     types: { type: 'string' }, 'skip-types': { type: 'string' },
     group: { type: 'string', default: 'default' }, location: { type: 'string', default: 'ams' }, 'with-media': { type: 'boolean', default: false }, public: { type: 'boolean', default: false },
+    check: { type: 'boolean', default: false }, out: { type: 'string' },
+    publish: { type: 'boolean', default: false }, json: { type: 'boolean', default: false },
   },
 })
 
@@ -67,6 +69,14 @@ const commands: Record<string, { help: string; run: () => Promise<void> }> = {
     async run() {
       const { doctor } = await import('./doctor.js')
       if (!(await doctor(await loadConfig(values.config)))) process.exitCode = 1
+    },
+  },
+  types: {
+    help: `[--check] [--out src/iku-types.ts]   Write TypeScript types for your content types and GROQ queries next to the config, and report mistakes in queries
+                Ends with 1 when a query has a mistake. --check writes nothing, and ends with 2 when the file is out of date`,
+    async run() {
+      const { reportTypes, writeTypes } = await import('./types.js')
+      process.exitCode = reportTypes(await writeTypes({ config: values.config, out: values.out, check: values.check }), values.check)
     },
   },
   'storage:setup': {
@@ -164,6 +174,21 @@ const commands: Record<string, { help: string; run: () => Promise<void> }> = {
           console.log('If the site is already running, publish any document to refresh its cached pages')
         } finally { cms.db.close() }
       } finally { await data.cleanup() }
+    },
+  },
+  'content:model': {
+    help: 'Explain the document types and fields of this project, and how to write a folder for content:apply. Needs no database',
+    async run() {
+      const { folderModel } = await import('./content-model.js')
+      console.log(folderModel(await loadConfig(values.config)))
+    },
+  },
+  'content:apply': {
+    help: `<folder>   Fill the site with the documents (.json) and images in a folder, as drafts. Running it again only changes what is different
+                [--dry-run] only report   [--publish] also put them online   [--replace] overwrite what was changed in the studio   [--json] output for programs`,
+    async run() {
+      const { contentApply } = await import('./content.js')
+      if (!(await contentApply(rest[0], () => loadConfig(values.config), { json: values.json, dryRun: values['dry-run'], publish: values.publish, replace: values.replace }))) process.exitCode = 1
     },
   },
   'media:rebase': {
