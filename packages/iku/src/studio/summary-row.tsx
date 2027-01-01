@@ -9,7 +9,7 @@ export function SummaryRow({ item, showType, showLanguage, small }: { item: Docu
   const type = useStudio().schema.getDocument(item.type)
   return (
     <>
-      <Preview type={type} value={null} title={item.preview.title} subtitle={showType ? type?.title ?? item.type : item.preview.subtitle} imageUrl={item.preview.media?.url} hotspot={item.preview.media?.hotspot} small={small} />
+      <Preview type={type} value={null} title={item.preview.title} subtitle={showType ? type?.title ?? item.type : item.preview.subtitle} imageUrl={item.preview.media?.url} crop={item.preview.media?.crop} hotspot={item.preview.media?.hotspot} small={small} />
       {showLanguage && item.language && <LanguageTag language={item.language} />}
       <StatusDots status={item.status} hasChanges={item.hasChanges} />
     </>

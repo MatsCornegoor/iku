@@ -5,7 +5,9 @@ import { cache } from 'react'
 import { editable } from 'iku-cms'
 import { fetchContent, fetchTranslations } from '@/iku'
 import config from '@/iku.config'
-import { PostArticle, Sections } from '@/site/content'
+import { PostArticle } from '@/site/content'
+import { Sections } from '@/site/sections'
+import { ProductPage } from '@/site/shop'
 
 type Props = { params: Promise<{ slug?: string[] }> }
 
@@ -27,7 +29,7 @@ const load = cache(async (address: string) => {
   for (const [type, prefix] of routes) {
     if (prefix && !path.startsWith(`${prefix}/`)) continue
     const slug = (prefix ? path.slice(prefix.length + 1) : path) || 'home'
-    const { items } = await fetchContent({ type, filter: { slug, language }, limit: 1, expand: ['author', 'categories', 'sections.button.page'] })
+    const { items } = await fetchContent({ type, filter: { slug, language }, limit: 1, expand: ['author', 'categories', 'sections.button.page', 'sections.products'] })
     if (items[0]) return items[0]
   }
   return null
@@ -36,10 +38,10 @@ const pathOf = async ({ params }: Props) => ((await params).slug ?? []).map(deco
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const doc = await load(await pathOf(props))
-  const image = doc?.seo?.image?.asset?.url ?? doc?.cover?.asset?.url
+  const image = doc?.seo?.image?.asset?.url ?? doc?.cover?.asset?.url ?? doc?.images?.[0]?.asset?.url
   if (!doc) return {}
   const versions = await fetchTranslations(doc)
-  return { alternates: { languages: Object.fromEntries(versions.map((v) => [v.language, v.path ?? undefined])) }, title: doc.seo?.title || doc.title, description: doc.seo?.description || doc.excerpt, openGraph: image ? { images: [image] } : undefined }
+  return { alternates: { languages: Object.fromEntries(versions.map((v) => [v.language, v.path ?? undefined])) }, title: doc.seo?.title || doc.title, description: doc.seo?.description || doc.excerpt || doc.summary, openGraph: image ? { images: [image] } : undefined }
 }
 
 export default async function SitePage(props: Props) {
@@ -52,7 +54,7 @@ export default async function SitePage(props: Props) {
     <div lang={doc.language}>
       {others.length > 0 && <nav aria-label="Languages" className="mb-8 flex gap-4 text-sm text-muted">{others.map((v) => <Link key={v._id} href={v.path!} hrefLang={v.language} lang={v.language} className="hover:text-ink">{v.languageTitle}</Link>)}</nav>}
       {/* The studio opens this document next to the page. */}
-      <div data-cms-main="" {...editable(doc)}>{doc._type === 'post' ? <PostArticle post={doc} /> : <Sections page={doc} />}</div>
+      <div data-cms-main="" {...editable(doc)}>{doc._type === 'product' ? <ProductPage product={doc} /> : doc._type === 'post' ? <PostArticle post={doc} /> : <Sections page={doc} />}</div>
     </div>
   )
 }

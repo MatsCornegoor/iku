@@ -6,9 +6,10 @@ export { editable } from './core/editing.js'
 export * from './core/schema/index.js'
 export { type Path, randomKey } from './core/paths.js'
 export { slugify } from './core/preview.js'
+export { type CroppedArea, imageCrop, type ImageCrop, type ImageHotspot, type ImageValue } from './core/image.js'
 export type { ContentDocument, DocumentRecord } from './core/content-store.js'
 export type { QueryOptions } from './core/query.js'
-export type { ContentResult, Expanded, FileData, GroqResult, ImageCrop, ImageHotspot, Reference } from './core/groq-types.js'
+export type { ContentResult, Expanded, FileData, GroqResult, Reference } from './core/groq-types.js'
 export type { GroqParams } from './core/groq.js'
 
 /** Marks a text as GROQ, for editors and type generators. It returns the text itself. */

@@ -145,7 +145,7 @@ test('builds a page from sections with an uploaded image', async ({ page }) => {
   await page.locator('input[type=file]').first().setInputFiles({ name: 'Team Photo.png', mimeType: 'image/png', buffer: PNG })
   const item = page.getByRole('dialog', { name: 'Edit Hero' })
   await expect(item.getByRole('img', { name: 'Team Photo.png' })).toBeVisible()
-  await item.getByRole('button', { name: 'Edit focal point' }).click()
+  await item.getByRole('button', { name: 'Crop and focal point' }).click()
   await page.getByRole('button', { name: /^Focal point/ }).press('ArrowRight')
   await page.keyboard.press('Escape')
   await item.getByLabel('Alternative text').fill('The team')
@@ -685,7 +685,7 @@ test('lets an app make a draft with a key, and opens its preview link after sign
   await page.getByLabel('Name').fill('Laptop')
   await page.getByRole('button', { name: 'Make key' }).click()
   const command = await page.getByLabel('Command for Claude Code', { exact: true }).innerText()
-  const [, url, key] = /^claude mcp add --transport http iku-journal (\S+) --header "Authorization: Bearer (iku_\S+)"$/.exec(command)!
+  const [, url, key] = /^claude mcp add --transport http iku-store (\S+) --header "Authorization: Bearer (iku_\S+)"$/.exec(command)!
   await page.getByRole('button', { name: 'Done' }).click()
   await expect(section).toContainText('Not used yet')
 

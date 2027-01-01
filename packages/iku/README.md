@@ -308,6 +308,42 @@ The studio combines calls where it can. A save, the refreshed lists and the chec
 
 In GROQ: `image.asset->{ url, altText, title, description, creditLine, tags }`.
 
+## Images
+
+With `options: { hotspot: true }`, an image field has a button to **crop** it and to choose its **focal point**: the part that stays visible in every shape. Both are stored with the document, the way Sanity does it, so the same file can look different elsewhere. The file itself never changes.
+
+`CmsImage` shows the result on your site. It builds on `next/image`, which makes a version that fits the screen:
+
+```tsx
+import { CmsImage } from 'iku-cms/next'
+
+const post = await fetchContent(`*[_type == "post" && slug.current == $slug][0]{ title, cover { ..., asset-> } }`, { slug })
+
+// In its own shape, as wide as its container
+<CmsImage image={post.cover} sizes="(min-width: 800px) 50vw, 100vw" />
+// Or filling a frame of any shape, around the focal point
+<div className="relative aspect-video"><CmsImage image={post.cover} fill sizes="100vw" loading="eager" /></div>
+```
+
+- **`sizes`** is how wide the image is on the page. When a crop enlarges the image, more pixels are asked for by themselves.
+- **Loading:** images load when they come near the screen. Use `loading="eager"` for one at the top of the page, and add `preload` for the most important one. Other props go to `next/image`.
+- **Alternative text** comes from the `alt` field of the image, or else from the library. `alt` replaces it.
+- **SVG, GIF, ICO, HEIC and TIFF** files are not resized, but are cropped. Older files without a known width and height are shown whole.
+- **Cropping hides nothing.** The browser gets the whole image and shows a part of it. An address that you use elsewhere, such as in an Open Graph image, is not cropped either.
+
+For your own markup or an image service, `imageCrop` does the calculation. It gives the rectangle in pixels of the original, and the focal point within it from 0 to 1, or nothing when the size is not known:
+
+```ts
+import { imageCrop } from 'iku-cms'
+
+imageCrop(post.cover)         // { left: 750, top: 200, width: 1500, height: 1400, focus: { x: 0.5, y: 0.3 } }
+imageCrop(post.cover, 16 / 9) // the largest part in that shape, as close around the focal point as the crop allows
+```
+
+**Which images Next.js may resize.** `withIku` allows the address in `S3_PUBLIC_URL`, and nothing else from outside. That setting has to be there **during the build**. `CmsImage` shows the original when it was not, or when the address is private, such as `localhost`. For Docker, give it as `--build-arg S3_PUBLIC_URL=…`; Docker Compose does that with the value in `.env`.
+
+On your own server, resized images are kept in `.next/cache/images`. Next.js removes the ones that were not used for the longest time when they take up half of the disk space that was free at the start. Set `images: { maximumDiskCacheSize: 500_000_000 }` in your Next.js config for a lower limit, in bytes.
+
 ## Previewing drafts
 
 With `presentationTool()` in `studio.tsx`, the site opens next to the chat, with drafts in it, when the assistant changes something that has a page. You can also open it from a document's "⋯" menu, with **Edit with the assistant**.
@@ -402,7 +438,7 @@ Or read a dataset directly with `--project <id> --dataset production`. Set `SANI
 1. **Schemas:** the first command copies them to `schemas`, changes the imports, swaps `@sanity/icons` for Lucide, and adds a config and the studio. Files that already exist are left alone. It lists the file and line of everything without a counterpart here, such as inputs made with `@sanity/ui`. The definitions and most validation rules stay the same.
 2. **Structure:** the builder is the same, GROQ filters included.
 3. **Content:** run the import. Ids, dates, drafts, references and files are kept. The report lists types and fields missing from your schema, and content that fails validation.
-4. **Website queries:** import `defineQuery` or `groq` from `iku-cms`, and `client` from your `iku.ts`. The queries stay the same. Images have no resizing service: ask for `image.asset->url` and use `next/image`.
+4. **Website queries:** import `defineQuery` or `groq` from `iku-cms`, and `client` from your `iku.ts`. The queries stay the same. Instead of `@sanity/image-url`, use [`CmsImage`](#images), which follows the crop and focal point you already have. There are no addresses that resize or crop an image, such as `?w=800`.
 
 Running it again adds what is new and leaves existing documents alone, so your edits are safe. Use `--replace` to overwrite them, and `--types` or `--skip-types` to choose.
 
@@ -479,7 +515,7 @@ LOG_LEVEL=info
 
 **S3 or R2:** after setting `S3_*` and `SITE_URL`, run `npx iku-cms storage:setup` so browsers may upload. The bucket must be publicly readable: connect a domain on R2, or pass `--public` elsewhere.
 
-**`withIku`** in `next.config.ts` keeps other sites from showing yours in a frame, and "not found" pages from filling the disk. `init` adds it. Your own headers and `cacheHandler` go first.
+**`withIku`** in `next.config.ts` keeps other sites from showing yours in a frame, keeps "not found" pages from filling the disk, and lets `next/image` [resize your files](#images). `init` adds it. Your own headers, `images` settings and `cacheHandler` stay.
 
 ```ts
 import { withIku } from 'iku-cms/config'

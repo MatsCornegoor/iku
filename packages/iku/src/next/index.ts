@@ -9,6 +9,7 @@ import { createSite, revalidateContent } from './site.js'
 
 export { revalidateContent }
 export { VisualEditing } from './visual-editing.js'
+export { CmsImage, type CmsImageProps } from './image.js'
 export type { SiteQuery, Translation } from './site.js'
 
 // Next.js loads this module several times: per bundle, and again after each edit in development.

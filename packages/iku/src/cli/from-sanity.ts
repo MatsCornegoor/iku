@@ -29,7 +29,7 @@ const SOURCES = /^(sanity|sanity\/(structure|desk|presentation)|next-sanity|groq
 const ADVICE: [RegExp, string][] = [
   [/^@sanity\/vision/, 'there is no Vision here; leave it out'],
   [/^@sanity\/ui/, 'use the components in iku-cms/ui, or plain HTML'],
-  [/^@sanity\/image-url/, 'ask for image.asset->url in the query, and resize with next/image'],
+  [/^@sanity\/image-url/, 'show the image with CmsImage from iku-cms/next, or ask for image.asset->url and crop with imageCrop from iku-cms'],
   [/^@sanity\/icons/, 'no Lucide icon with the same meaning is known; choose one, or install @sanity/icons'],
   [/^sanity-plugin-|^@sanity\/.*(plugin|input)/, 'plugins for Sanity do not run here; leave it out or write a small one'],
   [/^(next-sanity|@sanity\/(client|preview))/, 'use fetchContent or client from your iku.ts'],

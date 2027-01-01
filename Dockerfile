@@ -18,6 +18,8 @@ WORKDIR /app/apps/demo
 ENTRYPOINT ["npx", "iku-cms"]
 
 FROM tools AS build
+# Optional. Without it, images in S3 are shown in their original size.
+ARG S3_PUBLIC_URL
 RUN pnpm run build
 
 FROM node:24-alpine AS app

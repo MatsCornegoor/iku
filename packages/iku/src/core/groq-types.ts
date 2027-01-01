@@ -8,10 +8,6 @@ declare const target: unique symbol
 /** A reference as it is stored. `To` only exists in types: the document types it can lead to. */
 export interface Reference<To extends string = string, Type extends string = 'reference'> { _type: Type; _ref: string; _weak?: boolean; [target]?: To }
 
-/** The part of an image to keep in view, and the part that is shown. Numbers from 0 to 1. */
-export interface ImageHotspot { _type?: 'sanity.imageHotspot'; x: number; y: number; width?: number; height?: number }
-export interface ImageCrop { _type?: 'sanity.imageCrop'; top: number; bottom: number; left: number; right: number }
-
 /** What `fetchContent({ type })` adds to the `asset` of an image or file. */
 export interface FileData {
   url: string; mimeType: string; size: number
