@@ -13,6 +13,8 @@ export class SchemaError extends Error {
 
 export interface Schema {
   documentTypes: SchemaType[]
+  /** Of all types, objects and aliases included. */
+  names: string[]
   get(name: string): SchemaType | undefined
   getDocument(name: string): SchemaType | undefined
 }
@@ -158,6 +160,7 @@ export function compileSchema(definitions: NamedDefinition[]): Schema {
   const documentTypes = [...compiled.values()].filter((t) => t.kind === 'document')
   return {
     documentTypes,
+    names: [...compiled.keys()],
     get: (name) => compiled.get(name),
     getDocument: (name) => documentTypes.find((t) => t.name === name),
   }

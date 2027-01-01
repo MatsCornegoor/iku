@@ -8,7 +8,7 @@ export { type Path, randomKey } from './core/paths.js'
 export { slugify } from './core/preview.js'
 export type { ContentDocument, DocumentRecord } from './core/content-store.js'
 export type { QueryOptions } from './core/query.js'
-export type { GroqResult } from './core/groq-types.js'
+export type { ContentResult, Expanded, FileData, GroqResult, ImageCrop, ImageHotspot, Reference } from './core/groq-types.js'
 export type { GroqParams } from './core/groq.js'
 
 /** Marks a text as GROQ, for editors and type generators. It returns the text itself. */
@@ -20,3 +20,6 @@ export const groq = (strings: TemplateStringsArray, ...values: unknown[]): strin
  * "@sanity/client"` in the generated file with `declare module "iku-cms"`.
  */
 export interface SanityQueries {}
+/** Filled in by the file that `npx iku-cms types` makes: results per query, and documents per type. */
+export interface IkuQueries {}
+export interface IkuDocuments {}
