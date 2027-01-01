@@ -19,7 +19,6 @@ export function ArrayInput({ id, type, value = [], path, readOnly }: InputProps<
   const [over, setOver] = useState<number | null>(null)
   const plain = isPlain(type.of[0])
   const sortable = !readOnly && type.options.sortable !== false
-  const grid = type.options.layout === 'grid' && !plain
   useFocusRequest(path, ([step]) => { if (isObject(step)) setOpen(String(step._key)) })
 
   const change = (update: (items: any[]) => any[]) => edit(path, (items: any[] | undefined) => {
@@ -43,7 +42,7 @@ export function ArrayInput({ id, type, value = [], path, readOnly }: InputProps<
   return (
     <div id={id} className="space-y-2">
       {value.length === 0 ? <p className="rounded-md border border-dashed border-line p-3 text-center text-muted-foreground">No items</p> : (
-        <ol className={`rounded-md border border-line p-1 ${grid ? 'grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-1' : 'space-y-px'}`}>
+        <ol className="space-y-px rounded-md border border-line p-1">
           {value.map((item, index) => {
             const key = isObject(item) && item._key ? String(item._key) : String(index)
             const member = memberOf(type, item)
