@@ -17,7 +17,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
         <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-5 sm:py-7">
           <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight"><Mark /><span {...editable(settings, 'title')}>{settings?.title ?? 'Iku Store'}</span></Link>
           <nav aria-label="Main" className="order-last flex basis-full flex-wrap gap-6 text-[15px] sm:order-none sm:ml-auto sm:basis-auto" {...editable(settings, 'navigation')}>
-            {settings?.navigation?.map((item: any) => <CallToAction key={item._key} value={item} className="text-muted hover:text-ink" />)}
+            {settings?.navigation?.map((item) => <CallToAction key={item._key} value={item} className="text-muted hover:text-ink" />)}
           </nav>
           <Cart items={await catalogue()} />
         </header>

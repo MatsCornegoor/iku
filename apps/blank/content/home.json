@@ -1,0 +1,25 @@
+{
+  "_id": "page-home",
+  "_type": "page",
+  "title": "Home",
+  "slug": { "_type": "slug", "current": "home" },
+  "sections": [
+    {
+      "_type": "hero",
+      "heading": "Say what you do in one clear sentence",
+      "intro": "Then explain who it is for and why it matters. Two or three lines are enough for most visitors.",
+      "button": { "label": "More about us", "page": { "_type": "reference", "_ref": "page-about" } },
+      "image": { "_type": "image", "asset": "./images/hills.webp", "alt": "Green hills behind each other in the morning mist" }
+    },
+    {
+      "_type": "columns",
+      "heading": "What you can expect",
+      "items": [
+        { "_type": "column", "title": "A first point", "text": "Name something that people come to you for, and what they get." },
+        { "_type": "column", "title": "A second point", "text": "Keep each text about as long as the others, so the row stays calm." },
+        { "_type": "column", "title": "A third point", "text": "Three is a good number. Add more when there is more to say." }
+      ]
+    }
+  ],
+  "description": "Say in one or two sentences what visitors find here. Search engines show this text."
+}

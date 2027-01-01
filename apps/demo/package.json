@@ -8,7 +8,7 @@
     "build": "next build",
     "postbuild": "node scripts/postbuild.mjs",
     "start": "node scripts/start.mjs",
-    "typecheck": "next typegen && tsc",
+    "typecheck": "iku-cms types && next typegen && tsc",
     "cms": "iku-cms",
     "seed": "tsx scripts/seed.ts",
     "test:e2e": "node scripts/e2e.mjs"

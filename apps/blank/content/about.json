@@ -1,0 +1,17 @@
+{
+  "_id": "page-about",
+  "_type": "page",
+  "title": "About",
+  "slug": { "_type": "slug", "current": "about" },
+  "sections": [
+    {
+      "_type": "text",
+      "body": [
+        { "_markdown": "# About us\n\nTell who you are and how you started. This text is an example: change it in the studio, or in the file `content/about.json`.\n\n## How we work\n\nUse short paragraphs and clear headings. You can also add:\n\n- **Lists**, for things that are easy to compare\n- Links, such as one [to the front page](/)\n- Images, like the one below" },
+        { "_type": "image", "asset": "./images/hills.webp", "alt": "Green hills behind each other in the morning mist" },
+        { "_markdown": "## Get in touch\n\nWrite to [hello@example.com](mailto:hello@example.com)." }
+      ]
+    }
+  ],
+  "description": "Who we are and how we work."
+}

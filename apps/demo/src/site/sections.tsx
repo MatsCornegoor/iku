@@ -1,11 +1,12 @@
-import { editable } from 'iku-cms'
-import { CallToAction, ContentImage, PostList, RichText } from './content'
+import { type ContentResult, editable } from 'iku-cms'
+import { CmsImage } from 'iku-cms/next'
+import { CallToAction, PostList, RichText } from './content'
 import { FeaturedProducts, ProductList } from './shop'
 
-type Content = Record<string, any>
+type Page = ContentResult<'page', 'sections.button.page' | 'sections.products'>
 
 /** The heading above a list. At the top of a page it is the title of that page. */
-function Heading({ section, edit, first }: { section: Content; edit: object; first: boolean }) {
+function Heading({ section, edit, first }: { section: { heading?: string }; edit: object; first: boolean }) {
   if (!section.heading) return null
   return first
     ? <h1 className="mb-8 text-balance text-5xl font-semibold leading-[1.04] tracking-[-0.03em] sm:text-7xl" {...edit}>{section.heading}</h1>
@@ -13,10 +14,10 @@ function Heading({ section, edit, first }: { section: Content; edit: object; fir
 }
 
 /** One component per section type in the page builder. */
-export function Sections({ page }: { page: Content }) {
+export function Sections({ page }: { page: Page }) {
   return (
     <div className="space-y-24 sm:space-y-32">
-      {page.sections?.map((section: Content, i: number) => {
+      {page.sections?.map((section, i) => {
         const edit = (...path: string[]) => editable(page, 'sections', { _key: section._key }, ...path)
         switch (section._type) {
           case 'hero': return (
@@ -28,7 +29,8 @@ export function Sections({ page }: { page: Content }) {
                   <CallToAction value={section.button} className="button mt-6" />
                 </div>
               </div>
-              <ContentImage image={section.image} eager className="mt-10 aspect-square w-full rounded-3xl object-cover sm:mt-14 sm:aspect-[2/1] sm:rounded-[2.5rem]" />
+              {/* On a phone the sides are cut off, so the image is wider than the screen there. */}
+              {section.image?.asset && <div className="relative mt-10 aspect-square overflow-hidden rounded-3xl sm:mt-14 sm:aspect-[2/1] sm:rounded-[2.5rem]"><CmsImage image={section.image} fill sizes="(min-width: 1280px) 1216px, (min-width: 640px) 100vw, 200vw" loading="eager" /></div>}
             </section>
           )
           case 'textSection': return <div key={section._key} className="max-w-2xl" {...edit('body')}><RichText value={section.body} /></div>

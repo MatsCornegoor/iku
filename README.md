@@ -42,6 +42,8 @@ You need Node.js 22 or newer. This makes a website with a studio and example con
 npm create iku-cms@latest my-site    # or: pnpm create iku-cms my-site
 ```
 
+It asks for a template: `blank`, a small site to build on, or `store`, an example shop. AI agents and scripts choose with `-- --template store`, and get `blank` otherwise.
+
 To add Iku to a Next.js site you already have, run `npm install iku-cms` and `npx iku-cms init`. The [manual](packages/iku/README.md) covers the rest: the studio, the assistant, previews, settings and deploying.
 
 ## Moving from Sanity
@@ -59,7 +61,7 @@ Documents, drafts, ids, references, images and queries come along. Inputs made w
 
 ## Working on Iku
 
-This repository uses pnpm. The CMS is in [`packages/iku`](packages/iku), the starter in [`packages/create-iku-cms`](packages/create-iku-cms), the example site in [`apps/demo`](apps/demo), and the logos in [`docs`](docs).
+This repository uses pnpm. The CMS is in [`packages/iku`](packages/iku), the starter in [`packages/create-iku-cms`](packages/create-iku-cms), the example shop in [`apps/demo`](apps/demo), the small site in [`apps/blank`](apps/blank), and the logos in [`docs`](docs).
 
 
 | Command                                 | What it does                                                                |
@@ -67,6 +69,7 @@ This repository uses pnpm. The CMS is in [`packages/iku`](packages/iku), the sta
 | `pnpm dev`                              | The demo, rebuilding the package while you edit it                          |
 | `pnpm test`, `pnpm typecheck`           | Unit tests and types                                                        |
 | `pnpm build && pnpm test:e2e`           | Browser tests on the production build                                       |
+| `pnpm --filter create-iku-cms run test:real blank` | Makes, builds and visits a new site from a template: `blank` or `store`  |
 | `pnpm cms doctor`                       | Checks the demo's settings, database and content                            |
 | `pnpm --filter demo run seed --replace` | Puts the demo's example content back                                        |
 | `docker compose up -d`                  | The demo with a libsql-server. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` first |

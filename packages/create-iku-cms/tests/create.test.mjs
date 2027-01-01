@@ -11,17 +11,43 @@ after(() => rmSync(folder, { recursive: true, force: true }))
 const createWith = (manager, ...args) => spawnSync(process.execPath, [fileURLToPath(new URL('../bin/create-iku-cms.js', import.meta.url)), ...args], { cwd: folder, encoding: 'utf8', env: { ...process.env, npm_config_user_agent: `${manager}/1.0.0` } })
 const create = (...args) => createWith('npm', ...args)
 
-test('writes a site with its own name', () => {
-  const { status, stdout } = create('Bakery-west', '--no-install')
+const read = (...path) => readFileSync(join(folder, ...path), 'utf8')
+
+for (const [template, other, files] of [['blank', 'store', ['content/home.json', 'content/images/hills.webp', 'src/schemas.ts']], ['store', 'blank', ['scripts/seed.ts', 'scripts/images/hero.webp', 'src/site/cart.tsx']]]) {
+  test(`writes a site with its own name: ${template}`, () => {
+    const { status, stdout } = create(`Bakery-${template}`, '--no-install', '--template', template)
+    assert.equal(status, 0)
+    assert.match(stdout, /npm run seed\n +npm run cms -- user:create/)
+    assert.ok(!stdout.includes(`--template ${other}`))
+    const site = (file) => read(`Bakery-${template}`, file)
+    const { name, scripts } = JSON.parse(site('package.json'))
+    assert.equal(name, `bakery-${template}`)
+    assert.match(scripts.typecheck, /^iku-cms types && /)
+    assert.match(site('src/iku.config.ts'), new RegExp(`title: 'Bakery ${template}'`))
+    assert.match(site('README.md'), new RegExp(`^# Bakery ${template}\n`))
+    assert.match(site('src/iku-types.ts'), /export type Page = /)
+    assert.match(site('next.config.ts'), /withIku/)
+    assert.match(site('.env.example'), /LIBSQL_URL/)
+    assert.match(site('.gitignore'), /^data\/$/m)
+    for (const file of files) assert.ok(existsSync(join(folder, `Bakery-${template}`, file)), file)
+    for (const file of ['tests', 'playwright.config.ts', '_gitignore', 'data', '.env', '.next', 'node_modules']) assert.ok(!existsSync(join(folder, `Bakery-${template}`, file)), file)
+    assert.ok(!spawnSync('grep', ['-rlE', 'Iku Store|My site', '--exclude=.env.example', join(folder, `Bakery-${template}`)], { encoding: 'utf8' }).stdout)
+  })
+}
+
+test('takes blank without a terminal, and says how to get the other', () => {
+  const { status, stdout } = create('no-choice', '--no-install', '--no-example')
   assert.equal(status, 0)
-  assert.match(stdout, /npm run cms -- user:create/)
-  const read = (file) => readFileSync(join(folder, 'Bakery-west', file), 'utf8')
-  assert.equal(JSON.parse(read('package.json')).name, 'bakery-west')
-  assert.match(read('src/iku.config.ts'), /title: 'Bakery west'/)
-  assert.match(read('next.config.ts'), /withIku/)
-  assert.match(read('.gitignore'), /^data\/$/m)
-  for (const file of ['tests', 'playwright.config.ts', '_gitignore', 'data', '.env']) assert.ok(!existsSync(join(folder, 'Bakery-west', file)), file)
-  assert.ok(!spawnSync('grep', ['-rl', 'Iku Store', join(folder, 'Bakery-west')], { encoding: 'utf8' }).stdout)
+  assert.match(stdout, /template "blank"\n.*--template store/)
+  assert.match(stdout, /still empty\. "npm run seed"/)
+  assert.ok(existsSync(join(folder, 'no-choice', 'content')))
+})
+
+test('refuses a template that does not exist', () => {
+  const { status, stderr } = create('unknown', '--no-install', '--template', 'blog')
+  assert.equal(status, 1)
+  assert.equal(stderr, 'Error: There is no template "blog". Choose blank or store\n')
+  assert.ok(!existsSync(join(folder, 'unknown')))
 })
 
 test('explains the next steps for the package manager that started it', () => {

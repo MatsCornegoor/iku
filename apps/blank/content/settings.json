@@ -1,0 +1,11 @@
+{
+  "_id": "siteSettings",
+  "_type": "siteSettings",
+  "title": "My site",
+  "description": "A short description of the whole site.",
+  "navigation": [
+    { "_type": "callToAction", "label": "Home", "page": { "_type": "reference", "_ref": "page-home" } },
+    { "_type": "callToAction", "label": "About", "page": { "_type": "reference", "_ref": "page-about" } }
+  ],
+  "footer": "© My site"
+}
