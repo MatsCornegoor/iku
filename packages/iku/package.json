@@ -1,6 +1,6 @@
 {
   "name": "iku-cms",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A small CMS for Next.js: JSON content on Turso and S3, with an easy migration from Sanity.",
   "license": "MIT",
   "author": "Mats Cornegoor (https://github.com/MatsCornegoor)",
