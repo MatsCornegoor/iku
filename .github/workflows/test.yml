@@ -33,6 +33,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The sites use the built package.
       - run: pnpm --filter iku-cms run build
+      # Once is enough: the version of Node.js makes no difference here.
+      - run: pnpm lint
+        if: matrix.node == 24
       - run: pnpm typecheck
       - run: pnpm test
 

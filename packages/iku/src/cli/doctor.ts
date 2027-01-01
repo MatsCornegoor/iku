@@ -5,7 +5,7 @@ import type { DocumentRecord } from '../core/content-store.js'
 import { pathToString } from '../core/paths.js'
 import type { Marker } from '../core/schema/index.js'
 import { createCms } from '../server/cms.js'
-import type { ContentCms } from './content.js'
+import type { ContentCms } from './content/target.js'
 
 type Opened = ContentCms & Pick<Awaited<ReturnType<typeof createCms>>, 'env'>
 export interface Finding { level: 'ok' | 'warn' | 'fail'; message: string; fix?: string }

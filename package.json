@@ -9,9 +9,15 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "pnpm --filter iku-cms run build && pnpm --filter demo run build",
+    "lint": "oxlint && knip --no-config-hints",
     "typecheck": "pnpm --filter iku-cms run typecheck && pnpm --filter './apps/*' run typecheck",
     "test": "pnpm --filter iku-cms run test && pnpm --filter create-iku-cms run test",
     "test:e2e": "pnpm --filter demo run test:e2e",
     "cms": "pnpm -s --filter demo run cms"
+  },
+  "devDependencies": {
+    "knip": "^6.59.0",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000"
   }
 }

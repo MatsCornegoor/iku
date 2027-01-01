@@ -200,14 +200,14 @@ const commands: Record<string, { help: string; run: () => Promise<void> }> = {
     help: `<folder>   Fill the site with the documents (.json) and images in a folder, as drafts. Running it again only changes what is different
                 [--dry-run] only report   [--publish] also put them online   [--replace] overwrite what was changed in the studio   [--json] output for programs`,
     async run() {
-      const { contentApply } = await import('./content.js')
+      const { contentApply } = await import('./content/commands.js')
       if (!(await contentApply(rest[0], () => loadConfig(values.config), { json: values.json, dryRun: values['dry-run'], publish: values.publish, replace: values.replace }))) process.exitCode = 1
     },
   },
   'content:delete': {
     help: '<id> [<id>…]   Delete documents with their history, such as example content. Refuses when another document refers to them',
     async run() {
-      const { contentDelete } = await import('./content.js')
+      const { contentDelete } = await import('./content/commands.js')
       await contentDelete(rest, () => loadConfig(values.config))
     },
   },

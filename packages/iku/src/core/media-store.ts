@@ -134,7 +134,6 @@ export function createLocalDriver(directory: string) {
     async check() { await mkdir(root, { recursive: true }) },
   } satisfies StorageDriver
 }
-export type LocalDriver = ReturnType<typeof createLocalDriver>
 
 export const createStorage = (env: Env): StorageDriver => (env.S3_BUCKET ? createS3Driver(env) : createLocalDriver(env.MEDIA_DIR))
 

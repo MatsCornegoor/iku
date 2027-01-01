@@ -117,7 +117,7 @@ function Fieldset({ title, description, collapsible, collapsed, paths, actions, 
 }) {
   const { markers, focus } = useForm()
   const [open, setOpen] = useState(!collapsible || !collapsed)
-  useEffect(() => { if (focus && paths.some((p) => startsWith(focus.path, p))) setOpen(true) }, [focus]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (focus && paths.some((p) => startsWith(focus.path, p))) setOpen(true) }, [focus])
   const errors = markers.filter((m) => m.level === 'error' && paths.some((p) => startsWith(m.path, p)))
   const heading = <>{title}{!open && <MarkerIcon markers={errors} />}</>
   return (
