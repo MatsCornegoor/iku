@@ -3,7 +3,7 @@ import { pathFor, type ResolvedConfig, slugOf } from '../../core/config.js'
 import type { DocumentRecord, Json } from '../../core/content-store.js'
 import { indexOfSegment, isObject, type Path, pathToString } from '../../core/paths.js'
 import { validateDocument } from '../../core/schema/index.js'
-import type { ContentCms } from '../content.js'
+import type { ContentCms } from '../content/target.js'
 import { inParallel, type Problem } from './problem.js'
 
 export interface Page { id: string; type: string; path: string; /** The publish date is in the future, so a site may still hide it. */ later: boolean }
