@@ -27,6 +27,7 @@ const { positionals: [command, ...rest], values } = parseArgs({
     group: { type: 'string', default: 'default' }, location: { type: 'string', default: 'ams' }, 'with-media': { type: 'boolean', default: false }, public: { type: 'boolean', default: false },
     check: { type: 'boolean', default: false }, out: { type: 'string' },
     publish: { type: 'boolean', default: false }, json: { type: 'boolean', default: false },
+    help: { type: 'boolean', short: 'h', default: false },
     url: { type: 'string' }, 'skip-pages': { type: 'boolean', default: false }, max: { type: 'string', default: '100' },
   },
 })
@@ -42,8 +43,8 @@ const commands: Record<string, { help: string; run: () => Promise<void> }> = {
       const { written, kept, changed, advice } = await init()
       for (const f of written) console.log(`Added ${f}`)
       for (const f of kept) console.log(`Kept  ${f}`)
-      if (changed) console.log(`Added withIku to ${changed}`)
-      if (advice) console.log(`\n${advice}`)
+      for (const f of changed) console.log(`Added Iku to ${f}`)
+      for (const line of advice) console.log(`\n${line}`)
       console.log('\nNext: npx iku-cms user:create --email you@example.com, start your app, and open /admin')
     },
   },
@@ -154,8 +155,8 @@ const commands: Record<string, { help: string; run: () => Promise<void> }> = {
       if (copy.config) console.log(`Added ${copy.config}, which uses them`)
       else console.log('Your iku.config.ts was left alone: add the types in ./schemas to it yourself')
       for (const f of added.written) console.log(`Added ${f}`)
-      if (added.changed) console.log(`Added withIku to ${added.changed}`)
-      if (added.advice) console.log(added.advice)
+      for (const f of added.changed) console.log(`Added Iku to ${f}`)
+      for (const line of added.advice) console.log(line)
       if (copy.todo.length) console.log(`\nTo change by hand:\n${copy.todo.map((t) => `  ${t.file}:${t.line}  ${t.what}: ${t.advice}`).join('\n')}`)
       if (copy.outside.length) console.log(`\nThese files import something outside the schemas folder, which was not copied:\n${copy.outside.map((o) => `  ${o}`).join('\n')}`)
       console.log(`\nNext:${copy.lucide ? '\n  npm install lucide-react                          the icons' : ''}
@@ -203,6 +204,13 @@ const commands: Record<string, { help: string; run: () => Promise<void> }> = {
       if (!(await contentApply(rest[0], () => loadConfig(values.config), { json: values.json, dryRun: values['dry-run'], publish: values.publish, replace: values.replace }))) process.exitCode = 1
     },
   },
+  'content:delete': {
+    help: '<id> [<id>…]   Delete documents with their history, such as example content. Refuses when another document refers to them',
+    async run() {
+      const { contentDelete } = await import('./content.js')
+      await contentDelete(rest, () => loadConfig(values.config))
+    },
+  },
   'media:rebase': {
     help: 'Rewrite stored media URLs after changing S3_PUBLIC_URL or moving storage',
     async run() {
@@ -215,9 +223,9 @@ const commands: Record<string, { help: string; run: () => Promise<void> }> = {
 }
 
 const selected = commands[command]
-if (!selected) {
+if (!selected || values.help) {
   console.log(`Usage: npx iku-cms <command> [--config iku.config.ts]\n\n${Object.entries(commands).map(([name, c]) => `  ${name.padEnd(16)}${c.help}`).join('\n')}`)
-  process.exitCode = command ? 1 : 0
+  process.exitCode = command && !values.help ? 1 : 0
 } else {
   try { await selected.run() } catch (error) {
     console.error(process.env.LOG_LEVEL === 'debug' ? error : `Error: ${error instanceof Error ? error.message : error}`)

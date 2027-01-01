@@ -365,11 +365,11 @@ describe('new and existing projects', () => {
   it('adds the headers to the config of Next.js', async () => {
     const project = (config?: [string, string]) => { const dir = tempDir(); mkdirSync(join(dir, 'app')); if (config) writeFileSync(join(dir, config[0]), config[1]); return dir }
     const usual = project(['next.config.ts', "import type { NextConfig } from 'next'\n\nconst nextConfig: NextConfig = {}\n\nexport default nextConfig;\n"])
-    expect((await init(usual)).changed).toBe('next.config.ts')
+    expect((await init(usual)).changed).toEqual(['next.config.ts'])
     expect(readFileSync(join(usual, 'next.config.ts'), 'utf8')).toContain('export default withIku(nextConfig)')
     expect(await init(usual)).toMatchObject({ written: [] })
     expect((await init(project())).written).toContain('next.config.ts')
-    expect((await init(project(['next.config.js', 'module.exports = {}']))).advice).toContain('withIku')
+    expect((await init(project(['next.config.js', 'module.exports = {}']))).advice[0]).toContain('withIku')
     const [first, own] = await withIku({ headers: async () => [{ source: '/x', headers: [] }] }).headers!()
     expect(first.headers).toContainEqual(expect.objectContaining({ value: expect.stringContaining("frame-ancestors 'self'") }))
     expect(own.source).toBe('/x')

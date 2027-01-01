@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { agentGuide } from './agents.js'
 
 const files = (root: string, app: string): Record<string, string> => ({
   [`${root}iku.config.ts`]: `import { defineConfig, defineField, defineType } from 'iku-cms'
@@ -21,7 +22,7 @@ export default defineConfig({ title: 'My site', types: [page], routes: { page: '
 import config from './iku.config'
 
 /** Only import this on the server. */
-export const { adminMetadata, adminPage, client, currentUser, fetchContent, getCms, handlers, isPreviewing } = createIku(config)
+export const { adminMetadata, adminPage, client, currentUser, fetchContent, fetchTranslations, getCms, handlers, isPreviewing } = createIku(config)
 `,
   [`${root}studio.tsx`]: `'use client'
 import { createStudio, mediaTool, presentationTool, structureTool } from 'iku-cms/studio'
@@ -68,19 +69,44 @@ async function wrapConfig(directory: string): Promise<{ changed?: string; writte
   return { changed: file }
 }
 
-/** Adds Iku to a Next.js app. Never overwrites a file, and only adds `withIku` to the config of Next.js. */
-export async function init(directory = process.cwd()): Promise<{ written: string[]; kept: string[]; changed?: string; advice?: string }> {
+/** Instructions for AI agents. Most Next.js projects already have an AGENTS.md: what is in it stays, and ours goes in front of the part that `next dev` keeps up to date. */
+async function addAgentGuide(directory: string, src: string): Promise<{ written: string[]; changed?: string; advice?: string }> {
+  const read = (file: string) => readFile(join(directory, file), 'utf8').catch(() => undefined)
+  const guide = agentGuide('init', src)
+  const [agents, claude] = [await read('AGENTS.md'), await read('CLAUDE.md')]
+  const written: string[] = []
+  // One that mentions Iku is from an earlier time, or has instructions of its own.
+  const add = !agents?.includes('iku-cms')
+  if (add) {
+    const at = agents?.search(/<!-- BEGIN:nextjs-/) ?? -1
+    const [before, after] = at < 0 ? [agents ?? '', ''] : [agents!.slice(0, at), agents!.slice(at)]
+    await writeFile(join(directory, 'AGENTS.md'), [before.trimEnd(), guide.trimEnd(), after.trimEnd()].filter(Boolean).join('\n\n') + '\n')
+    if (agents === undefined) written.push('AGENTS.md')
+  }
+  // Claude Code only reads AGENTS.md by itself when there is no CLAUDE.md, here or in a folder above, and older versions never do.
+  if (claude === undefined) { await writeFile(join(directory, 'CLAUDE.md'), '@AGENTS.md\n'); written.push('CLAUDE.md') }
+  return {
+    written, ...(add && agents !== undefined && { changed: 'AGENTS.md' }),
+    ...(claude !== undefined && !/@(\.\/)?AGENTS\.md|iku-cms/.test(claude) && { advice: 'Add a line with @AGENTS.md to CLAUDE.md, so that Claude Code reads how to work with Iku' }),
+  }
+}
+
+/** Adds Iku to a Next.js app. Never overwrites a file, and only adds `withIku` to the config of Next.js, and instructions to an AGENTS.md. */
+export async function init(directory = process.cwd()): Promise<{ written: string[]; kept: string[]; changed: string[]; advice: string[] }> {
   const app = ['src/app', 'app'].find((d) => existsSync(join(directory, d)))
   if (!app) throw new Error('No app folder found. Run this in a Next.js project that uses the App Router')
   const written: string[] = []
   const kept: string[] = []
-  for (const [path, content] of Object.entries(files(app.startsWith('src/') ? 'src/' : '', app))) {
+  const src = app.startsWith('src/') ? 'src/' : ''
+  for (const [path, content] of Object.entries(files(src, app))) {
     const target = join(directory, path)
     if (existsSync(target)) { kept.push(path); continue }
     await mkdir(dirname(target), { recursive: true })
     await writeFile(target, content)
     written.push(path)
   }
-  const { written: made, ...config } = await wrapConfig(directory)
-  return { written: made ? [...written, made] : written, kept, ...config }
+  const config = await wrapConfig(directory)
+  const guide = await addAgentGuide(directory, src)
+  const given = (...values: (string | undefined)[]) => values.filter((v) => v !== undefined)
+  return { written: [...written, ...given(config.written), ...guide.written], kept, changed: given(config.changed, guide.changed), advice: given(config.advice, guide.advice) }
 }

@@ -13,6 +13,8 @@ It asks which template you want and your email address, installs everything, and
 | `blank` | A small website to build on: pages made of sections, navigation, light and dark mode. Its first content is in a folder with files |
 | `store` | An example shop, with products, a cart without checkout, a journal and two languages |
 
+Each site comes with an `AGENTS.md`, so an agent such as Claude Code or Codex knows how to work on it: open the folder and say what you want to make.
+
 Without a terminal, as for AI agents and in CI, nothing is asked. You then get `blank`, unless you choose:
 
 ```sh
