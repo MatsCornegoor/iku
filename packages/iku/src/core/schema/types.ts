@@ -111,7 +111,7 @@ export type AnyDefinition =
   | ImageDefinition | FileDefinition | ReferenceDefinition | ObjectDefinition | ArrayDefinition | BlockDefinition | AliasDefinition
 export type FieldDefinition = AnyDefinition & {
   name: string; group?: string | string[]; fieldset?: string
-  /** Keeps a field of a document away from the site: it is not in `fetchContent`, GROQ, the public API or search. Editors see it. Not meant for references: `references` in a query still finds those. */
+  /** Keeps a field of a document away from the site: it is not in `fetchContent`, GROQ, the public API or search. Editors see it, the assistant and MCP do not. Not meant for references: `references` in a query still finds those. */
   private?: boolean
 }
 export type ArrayMember = AnyDefinition & { name?: string }

@@ -122,7 +122,7 @@ const ROUTES: Route[] = [
     if (ids) return { items: await summarize(cms, [...(await cms.content.getMany(ids)).values()]), total: ids.length }
     const perspective = search.get('perspective') === 'published' ? 'published' : 'draft'
     const result = await cms.content.list({ ...readQuery(search), type: typesOf(search), ids: search.get('groq') ? await idsFromGroq(cms, user, search, perspective) : undefined, unpublished: search.has('unpublished'), perspective })
-    return { ...result, items: await summarize(cms, result.items, perspective) }
+    return { ...result, items: await summarize(cms, result.items, { perspective }) }
   }],
   /** Any GROQ query, drafts included. Only for editors: a query may read everything, and can be slow. */
   ['POST', 'groq', 'editor', async ({ request, cms, user }) => {

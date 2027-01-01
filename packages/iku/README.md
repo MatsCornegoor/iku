@@ -61,7 +61,7 @@ defineType({
 - **Per field:** `validation`, `initialValue`, `hidden`, `readOnly`, `group`, `fieldset`, and `components` to replace or wrap its `input`, `field`, `item` or `preview`.
 - **Who may change what:** `readOnly: ({ currentUser }) => currentUser?.role !== 'admin'` keeps editors from changing a field, or a whole type. The API checks this too, also for the assistant and MCP. Publishing counts as changing: what an admin changed in such a field waits in the draft until an admin publishes it. With `hidden`, such a rule also keeps editors from changing the field.
 - **`hidden` does not keep anything secret.** It only leaves a field out of the form. Editors can read its value through the API, and once published **anyone can**, through the [public API](#the-public-api), unless the type has `publicApi: false`.
-- **`private: true`** keeps a field of a document away from the site: it is not in `fetchContent`, GROQ, the public API or search, and queries cannot filter on it. Editors and the assistant still see it.
+- **`private: true`** keeps a field of a document away from the site: it is not in `fetchContent`, GROQ, the public API or search, and queries cannot filter on it. Editors see it in the studio. The assistant and apps over MCP cannot read, change or clear it, only know that it exists.
 - **Validation** runs while typing and again on the server before publishing. Drafts may be incomplete.
 - **`indexedFields`** in the config adds a virtual column and index for fields you filter or sort on.
 - **`routes`** says where documents live on the site: `{ page: '', post: 'blog' }`.
@@ -255,8 +255,8 @@ const { items: [page] } = await fetchContent({ type: 'page', filter: { slug }, l
 - **Looks:** it has no styles of its own. `classNames` takes `field`, `label`, `help`, `input`, `checkbox`, `error`, `button`, `problem` and `success`, and each question has a `data-type`. It also works without JavaScript; the answer is then a plain page.
 - **Kinds of answers:** short text, long text, name, email address, phone number, choice and checkbox.
 - **Messages** are under **Forms → Messages**, newest first, with a dot until someone opens them. They keep the questions as they were. Nobody can change them, and deleting one is final.
-- **Email:** with [Resend](#accounts-and-signing-in) set up, each message also goes to the addresses in the form, and your answer goes to the visitor. Those settings turn on sign-in codes too, unless you set `twoFactor: false`. When an email fails, the message is still there and says so.
-- **Privacy:** messages are not content. Queries, previews, the public API, the assistant and MCP cannot reach them, and they are not in the log. The addresses in a form are [`private`](#content-types). An `export` has the messages in it, and so do backups of your database.
+- **Email is an extra.** Forms work without Resend: messages are then only in the studio. With [Resend](#accounts-and-signing-in) set up, each message also goes to the addresses in the form, and your answer goes to the visitor. Those settings turn on sign-in codes too, unless you set `twoFactor: false`. When an email fails, the message is still there and says so.
+- **Privacy:** messages are not content. Queries, previews, the public API, the assistant and MCP cannot reach them, and they are not in the log. The addresses in a form are [`private`](#content-types): only editors see and change them. The assistant can make and edit forms, and then tells you to fill in **Email messages to** yourself. An `export` has the messages in it, and so do backups of your database.
 - **Deleting by itself:** a form can keep messages for a number of days. After that nobody sees them, and they are deleted when the next message arrives or someone opens the list.
 - **Languages:** add `form` to `translations.types` for a form per language. The texts for mistakes are in English; change them with `forms({ texts: { required: 'Vul dit in.' } })`, or a function that gets the language: `texts: (language) => (language === 'nl' ? { … } : {})`.
 
@@ -312,6 +312,7 @@ The first screen of the studio, **Assistant**, is a chat with [Claude](https://c
 - **It only makes drafts.** To publish, it shows a button that an editor presses. It cannot delete anything or manage users.
 - **Files:** editors can drop photos, folders and zips on the chat. They go to the media library, and Claude gets a small version of the first 24 pictures.
 - **Keep personal data away from it** with `ai: false` on a document type, for example for customers. The assistant then cannot find, read or change those documents, also not through a reference. One exception: a `preview` that shows a field of such a document still shows it.
+- **Fields with [`private: true`](#content-types)** it cannot read or change, in any way. A translation that it starts has the same value in them, without showing it.
 - **Earlier versions stay.** Each of its changes starts a new version in the history. With `history: false` it can make documents, but not change them.
 - **What leaves your site:** the conversation, a description of your content types, the page that is open next to it, and the documents it reads to answer, drafts included, go to Anthropic. Editors decide what they ask, so do not connect it if drafts may not leave your own servers.
 - **Costs** go to the Anthropic account of the key. Every editor can use the chat and there is no limit in Iku, so set a spending limit there. The log has the number of tokens of each answer.
@@ -331,7 +332,7 @@ claude mcp add --transport http my-site https://example.com/api/cms/mcp --header
 
 - **Drafts only.** It can make documents and change them, but not publish, delete, or upload files. Each result comes with a preview link. It opens the page on your website with the draft in it, for people who can sign in to the studio.
 - **A key is personal.** Changes are in the history under your name. A key does not open anything but MCP, and stops working when you remove it, or when your password is changed or your account removed.
-- **Types with `ai: false`** do not exist here either.
+- **Types with `ai: false`** do not exist here either, and `private` fields cannot be read or changed.
 - Apps that can only sign in with OAuth, such as Claude on the web, cannot connect yet.
 
 ## Filling a site from a folder

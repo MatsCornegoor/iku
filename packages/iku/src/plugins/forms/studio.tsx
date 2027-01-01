@@ -13,12 +13,12 @@ import type { Answer, Message } from './server.js'
 
 type Item = Omit<StoredItem, 'value'> & { value: Message }
 const API = '/plugins/forms/messages'
-const NO_EMAIL = 'This site does not send email yet: RESEND_API_KEY and EMAIL_FROM are not set.'
 const MAIL: Record<Message['mail'], [label: string, tone: Tone, title: string] | null> = {
   sent: ['Emailed', 'positive', 'Sent to the addresses in the form'],
   failed: ['Email failed', 'critical', 'It could not be emailed. The log of the server says why.'],
   limit: ['Not emailed', 'caution', 'There were too many emails at that moment, so this one is only here.'],
-  off: ['Not emailed', 'caution', NO_EMAIL],
+  // Without Resend, or without addresses. Both are fine.
+  off: null,
   none: null,
 }
 /** Who sent it, as far as the form asked. */
@@ -27,11 +27,10 @@ const PAGE = 30
 
 function Messages({ router }: { router: PaneRouter }) {
   const [page, setPage] = useState(0)
-  const { data, error, reload } = useApi<{ items: Item[]; total: number; email: boolean }>(`${API}?limit=${PAGE}&offset=${page * PAGE}`, { live: true })
+  const { data, error, reload } = useApi<{ items: Item[]; total: number }>(`${API}?limit=${PAGE}&offset=${page * PAGE}`, { live: true })
   return (
     <section aria-label="Messages" className="space-y-2 p-2">
       {error && <Notice><span className="flex-1">{error.message}</span><Button onClick={reload}>Try again</Button></Notice>}
-      {data && !data.email && <Notice tone="plain">{NO_EMAIL} Messages only arrive here.</Notice>}
       {!data && !error && <Loading />}
       {data && !data.total && <p className="px-4 py-8 text-center text-muted-foreground">No messages yet</p>}
       <ul className="space-y-px">
@@ -99,11 +98,12 @@ function OneMessage({ options: { id }, router }: { options: { id: string }; rout
 const Shown = ({ type, answer }: Answer) => typeof answer === 'boolean' ? (answer ? 'Yes' : 'No') : !answer ? <span className="text-muted-foreground">Not filled in</span>
   : type === 'email' ? <TextLink href={`mailto:${encodeURIComponent(answer)}`}>{answer}</TextLink> : type === 'phone' ? <TextLink href={`tel:${answer.replace(/[^+\d]/g, '')}`}>{answer}</TextLink> : answer
 
-/** In the form itself, when it has addresses that nothing can be sent to. */
-const NoEmail: DocumentBadgeComponent = ({ draft }) => {
+/** In a form that has addresses, when nothing can be sent to them. */
+const noEmail = (dev: boolean): DocumentBadgeComponent => function NoEmail({ draft }) {
   const { data } = useApi<{ email: boolean }>(draft.recipients?.length ? `${API}?limit=1` : null)
-  return data?.email === false ? { label: 'No email', tone: 'caution', title: NO_EMAIL } : null
+  return data?.email === false ? { label: 'No email', tone: 'caution', title: `These messages are not emailed yet. ${dev ? 'Set RESEND_API_KEY and EMAIL_FROM.' : 'Ask whoever manages this site.'}` } : null
 }
+const BADGE = { dev: noEmail(true), plain: noEmail(false) }
 
 export default definePlugin({
   name: 'forms',
@@ -114,5 +114,5 @@ export default definePlugin({
       S.documentTypeListItem(TYPE).title('All forms'),
     ]),
   })],
-  document: { badges: (previous, { schemaType }) => (schemaType === TYPE ? [...previous, NoEmail] : previous) },
+  document: { badges: (previous, { schemaType, dev }) => (schemaType === TYPE ? [...previous, dev ? BADGE.dev : BADGE.plain] : previous) },
 })()

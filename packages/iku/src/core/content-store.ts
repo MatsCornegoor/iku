@@ -125,6 +125,8 @@ export function createContentStore({ db, schema, indexedFields = [], translation
       ...searchStatements(id, rev, draft, published),
     ]
   }
+  /** Also changes when a field becomes `private`, as its text has to go then. */
+  const searchVersion = SEARCH_VERSION + schema.documentTypes.flatMap((t) => t.fields.filter((f) => f.private).map((f) => `${t.name}.${f.name}:`)).join('')
   function searchStatements(id: string, rev: string, draft: Json, published: Json | null) {
     const guard = 'EXISTS (SELECT 1 FROM documents WHERE id = ? AND rev = ?)'
     return [
@@ -132,14 +134,14 @@ export function createContentStore({ db, schema, indexedFields = [], translation
       ...Object.entries({ draft, published }).flatMap(([perspective, document]) => {
         if (!document) return []
         const { title, body } = searchTexts(schema.getDocument(document._type), document, isTranslated(translations, document._type))
-        return [{ sql: `INSERT INTO search_texts (document_id, perspective, document_rev, search_title, search_body) SELECT ?, ?, ?, ?, ? WHERE ${guard}`, args: [id, perspective, SEARCH_VERSION + rev, title, body, id, rev] }]
+        return [{ sql: `INSERT INTO search_texts (document_id, perspective, document_rev, search_title, search_body) SELECT ?, ?, ?, ?, ? WHERE ${guard}`, args: [id, perspective, searchVersion + rev, title, body, id, rev] }]
       }),
     ]
   }
 
   /** Makes the search texts that are missing or old: from before there were any, after loading a backup, or after a change outside this store. */
   async function refreshSearch(): Promise<number> {
-    const { rows } = await db.execute(`SELECT id FROM documents LEFT JOIN search_texts ON document_id = id AND perspective = 'draft' WHERE document_rev IS NOT ? || rev`, [SEARCH_VERSION])
+    const { rows } = await db.execute(`SELECT id FROM documents LEFT JOIN search_texts ON document_id = id AND perspective = 'draft' WHERE document_rev IS NOT ? || rev`, [searchVersion])
     for (let i = 0; i < rows.length; i += 50) {
       const records = await getMany(rows.slice(i, i + 50).map((r) => String(r.id)))
       await db.batch([...records.values()].flatMap((r) => searchStatements(r.id, r.rev, r.draft, r.published)))

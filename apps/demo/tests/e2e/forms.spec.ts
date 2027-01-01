@@ -41,17 +41,28 @@ test('sends a message, which an editor reads and deletes', async ({ page }) => {
 
   expect((await page.request.post('/api/cms/auth/login', { data: { email: 'admin@example.com', password: 'correct-horse' } })).ok()).toBe(true)
   await page.goto('/admin/forms/messages')
-  await expect(messages(page)).toContainText('does not send email yet')
   await messages(page).getByRole('link', { name: 'New: Ann' }).click()
   const message = page.getByRole('article', { name: 'Message' })
   await expect(message).toContainText('What is it about?The journal')
   await expect(message).toContainText('Is Iku awake?')
   await expect(message.getByRole('textbox')).toHaveCount(0)
+  // Working without email is normal, so nothing is said about it.
+  await expect(page.getByRole('main')).not.toContainText(/email(ed)? (yet|failed)|not emailed|RESEND/i)
   await expect(messages(page).getByRole('link', { name: 'Ann' })).not.toContainText('New:')
   await message.getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByText('Message deleted')).toBeVisible()
   await expect(messages(page).getByRole('link', { name: 'Ann' })).toHaveCount(0)
+
+  // Only a form with addresses says that nothing goes there.
+  const at = '/api/cms/documents/form-contact'
+  const { draft, rev } = await (await page.request.get(at)).json()
+  await page.goto('/admin/forms/form/form-contact')
+  await expect(page.getByLabel('Title (required)')).toBeVisible()
+  await expect(page.getByText('No email', { exact: true })).toHaveCount(0)
+  expect((await page.request.put(at, { data: { draft: { ...draft, recipients: ['boss@example.com'] }, rev } })).ok()).toBe(true)
+  await page.reload()
+  await expect(page.getByText('No email', { exact: true })).toHaveAttribute('title', 'These messages are not emailed yet. Ask whoever manages this site.')
 })
 
 test.describe('without JavaScript', () => {
