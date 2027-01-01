@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Row } from '@libsql/client'
 import { slugOf } from './config.js'
-import type { Db } from './db.js'
+import { type Db, isConstraintError } from './db.js'
 import { AppError, badRequest, conflict, notFound } from './errors.js'
 import { isObject, type Path, pathToString } from './paths.js'
 import type { Scope } from './groq.js'
@@ -10,7 +10,7 @@ import { type Change, historyStatements, listVersions, versionContent } from './
 import { indexColumn } from './migrate.js'
 import { SEARCH_VERSION, searchTexts } from './search.js'
 import { groupOf, isTranslated, type Translations } from './translations.js'
-import { assertMayChange, assertMayRemove, type CurrentUser, envelopeSchema, type Marker, type Schema, validateDocument } from './schema/index.js'
+import { assertMayChange, assertMayPublish, assertMayRemove, type CurrentUser, envelopeSchema, type Marker, type Schema, validateDocument } from './schema/index.js'
 
 export type Json = Record<string, any>
 export interface DocumentRecord {
@@ -31,11 +31,25 @@ export interface ImportedDocument { id: string; draft: Json; published: Json | n
 /** Shape returned to websites: the content plus system fields. */
 export type ContentDocument = Json & { _id: string; _type: string; _createdAt: string; _updatedAt: string; _publishedAt: string | null }
 
+/** How much `expand` may add to one answer. */
+export interface ExpandLimits { /** Parts in one path. */ depth: number; /** References followed, each time they appear. */ references: number; /** Characters of JSON. */ size: number }
+/**
+ * For visitors, who choose the paths themselves. A list of 200 posts with their author, categories and
+ * related posts stays far below this, while documents that refer to each other multiply with every step.
+ */
+export const PUBLIC_EXPAND: ExpandLimits = { depth: 6, references: 5000, size: 5_000_000 }
+/** The fields that `toContent` adds to each document, roughly. */
+const SYSTEM_SIZE = 300
+
 type Who = CurrentUser | string
 const idOf = (who: Who | undefined) => typeof who === 'object' ? who.id : who
 
-const MAX_BYTES = 2_000_000
-const ID = /^(?!drafts\.|versions\.)[A-Za-z0-9_][\w.-]{0,127}$/
+export const MAX_BYTES = 2_000_000
+export const ID = /^(?!drafts\.|versions\.)[A-Za-z0-9_][\w.-]{0,127}$/
+/** Starts the `rev` of everything that `applyAll` wrote. Any other change gives a document another `rev`. */
+export const APPLIED = 'apply-'
+/** `rev` is that of the document it was compared with, or null for a new one. */
+export interface AppliedDocument { id: string; draft: Json; rev: string | null; /** Whether the draft changes. */ write: boolean; publish: boolean }
 const iso = (time: number) => new Date(time).toISOString()
 
 const toRecord = (row: Row): DocumentRecord => ({
@@ -227,30 +241,38 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     return markers
   }
 
+  /** SQL that is true when another published document has the slug of this one. Null when that does not matter. */
+  function slugTaken(id: string, draft: Json): { sql: string; args: unknown[] } | null {
+    const slug = slugOf(draft)
+    const unique = schema.getDocument(draft._type)?.fields.find((f) => f.name === 'slug')?.type.options.unique
+    if (!slug || unique === false) return null
+    return {
+      sql: `EXISTS (SELECT 1 FROM documents o WHERE o.doc_type = ? AND o.published_slug = ? AND o.id <> ?${unique ? ' AND json_extract(o.published_json, ?) IS ?' : ''})`,
+      args: [draft._type, slug, id, ...(unique ? [`$.${unique}`, draft[unique] ?? null] : [])],
+    }
+  }
+
   async function publish(id: string, rev: string, currentUser?: CurrentUser): Promise<DocumentRecord> {
     const current = await get(id)
     if (current.rev !== rev) return lostRace(id)
+    const root = schema.getDocument(current.type)
+    if (root && currentUser) assertMayPublish(root, current.published, current.draft, currentUser)
     const markers = await validate(id, current.draft, currentUser)
     if (markers.some((m) => m.level === 'error')) {
       throw new AppError(422, 'validation_failed', 'Fix the errors in this document before publishing', { markers })
     }
     const nextRev = randomUUID()
     const now = Date.now()
-    const slug = slugOf(current.draft)
-    const unique = schema.getDocument(current.type)?.fields.find((f) => f.name === 'slug')?.type.options.unique
-    const guard = slug && unique !== false
-      ? { sql: ` AND NOT EXISTS (SELECT 1 FROM documents o WHERE o.doc_type = ? AND o.published_slug = ? AND o.id <> ?${unique ? ' AND json_extract(o.published_json, ?) IS ?' : ''})`,
-          args: [current.type, slug, id, ...(unique ? [`$.${unique}`, current.draft[unique] ?? null] : [])] }
-      : { sql: '', args: [] }
+    const taken = slugTaken(id, current.draft)
     const [updated] = await db.batch([
       // The slug is checked in the same statement, so two documents cannot claim it at once.
-      { sql: `UPDATE documents SET published_json = draft_json, published_at = ?, rev = ? WHERE id = ? AND rev = ?${guard.sql}`, args: [now, nextRev, id, rev, ...guard.args] },
+      { sql: `UPDATE documents SET published_json = draft_json, published_at = ?, rev = ? WHERE id = ? AND rev = ?${taken ? ` AND NOT ${taken.sql}` : ''}`, args: [now, nextRev, id, rev, ...(taken?.args ?? [])] },
       ...derivedStatements(id, nextRev, current.draft, current.draft),
       ...recorded({ id, rev: nextRev, kind: 'published', content: current.draft, userId: currentUser?.id, now, before: current }),
     ])
     if (!updated.rowsAffected) {
       if ((await get(id)).rev !== rev) return lostRace(id)
-      const message = `Another published ${current.type} already uses the slug "${slug}"`
+      const message = `Another published ${current.type} already uses the slug "${slugOf(current.draft)}"`
       throw new AppError(422, 'validation_failed', message, { markers: [{ level: 'error', path: ['slug'], message }] })
     }
     return get(id)
@@ -365,8 +387,9 @@ export function createContentStore({ db, schema, indexedFields = [], translation
   /**
    * Starts a translation as a copy, so the translator can type over it. References move along to
    * documents that already exist in that language. Gives the existing version if there is one.
+   * The copy may hold values that this person cannot change: `publish` decides whether those go online.
    */
-  async function translate(id: string, language: string, userId?: string): Promise<DocumentRecord> {
+  async function translate(id: string, language: string, who?: Who): Promise<DocumentRecord> {
     const source = await get(id)
     if (!isTranslated(translations, source.type)) throw badRequest(`Documents of type "${source.type}" have no translations`)
     if (!translations!.languages.some((l) => l.id === language)) throw badRequest(`"${language}" is not one of the languages of this site`)
@@ -374,6 +397,7 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     const existing = async () => (await inGroups([group])).find((r) => r.draft.language === language)
     const found = await existing()
     if (found) return found
+    if (typeof who === 'object') assertMayRemove(schema.getDocument(source.type), source.draft, who)
 
     const targets = [...(await getMany(extractReferences(source.draft).map((r) => r.target))).values()].filter((r) => isTranslated(translations, r.type) && r.draft.language !== language)
     const versions = (await inGroups(targets.map((r) => groupOf(r.id, r.draft)))).filter((r) => r.draft.language === language)
@@ -382,7 +406,7 @@ export function createContentStore({ db, schema, indexedFields = [], translation
       : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k === '_ref' ? moved.get(v as string) ?? v : move(v)]))
     try {
       // The fixed id keeps two people from starting the same translation twice.
-      return await save(`${group}-${language}`, { ...(move(source.draft) as Json), language, translationGroup: group }, null, { userId })
+      return await save(`${group}-${language}`, { ...(move(source.draft) as Json), language, translationGroup: group }, null, { userId: idOf(who) })
     } catch (error) {
       const other = error instanceof AppError && error.code === 'rev_mismatch' && await existing()
       if (other) return other
@@ -416,6 +440,55 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     return result
   }
 
+  /**
+   * Writes drafts and publishes them in one transaction: all of them, or none. So documents that refer to
+   * each other go online together. Like `importMany`, it does not validate, and `readOnly` does not count.
+   */
+  async function applyAll(changes: AppliedDocument[]): Promise<void> {
+    if (!changes.length) return
+    const existing = await getMany(changes.map((c) => c.id))
+    const now = Date.now()
+    /** Breaks off the whole transaction when the condition is true, as a draft cannot be empty. */
+    const stopIf = (condition: string, args: unknown[]) => ({ sql: `INSERT INTO documents (id, draft_json, rev, created_at, updated_at) SELECT '${APPLIED}stop', NULL, '', 0, 0 WHERE ${condition}`, args })
+    const last: ReturnType<typeof stopIf>[] = []
+    const statements = changes.flatMap(({ id, draft, rev, write, publish: goesLive }) => {
+      if (!ID.test(id)) throw badRequest(`Invalid document id "${id}"`)
+      const before = existing.get(id)
+      const json = JSON.stringify(draft)
+      let current = rev
+      const next = () => (current = `${APPLIED}${randomUUID()}`)
+      const own: { sql: string; args: unknown[] }[] = []
+      if (write) {
+        const old = current
+        const to = next()
+        own.push(
+          old === null
+            ? { sql: 'INSERT INTO documents (id, draft_json, rev, created_at, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING', args: [id, json, to, now, now] }
+            : { sql: 'UPDATE documents SET draft_json = ?, rev = ?, updated_at = ? WHERE id = ? AND rev = ?', args: [json, to, now, id, old] },
+          ...derivedStatements(id, to, draft, before?.published ?? null),
+          ...recorded({ id, rev: to, kind: 'imported', content: draft, now, before }),
+        )
+      }
+      if (goesLive) {
+        const old = current
+        const to = next()
+        own.push(
+          { sql: 'UPDATE documents SET published_json = draft_json, published_at = ?, rev = ? WHERE id = ? AND rev = ?', args: [now, to, id, old] },
+          ...derivedStatements(id, to, draft, draft),
+          ...recorded({ id, rev: to, kind: 'published', content: draft, now, before }),
+        )
+        // Only at the end, so that two documents can trade slugs.
+        const taken = slugTaken(id, draft)
+        if (taken) last.push(stopIf(taken.sql, taken.args))
+      }
+      return [...own, stopIf('NOT EXISTS (SELECT 1 FROM documents WHERE id = ? AND rev = ?)', [id, current])]
+    })
+    try { await db.batch([...statements, ...last]) } catch (error) {
+      if (!isConstraintError(error, 'draft_json')) throw error
+      throw conflict('rev_mismatch', 'Someone changed this content at the same moment, so no documents were written. Run this again')
+    }
+  }
+
   const toContent = (record: DocumentRecord, perspective: Perspective): ContentDocument => ({
     ...(perspective === 'published' ? record.published! : record.draft),
     _id: record.id, _type: record.type, _createdAt: iso(record.createdAt), // When a draft was last touched is nobody's business outside the studio.
@@ -425,24 +498,47 @@ export function createContentStore({ db, schema, indexedFields = [], translation
   /**
    * Query for websites. `expand` replaces references at the given paths with their documents
    * (arrays are walked through, so `sections.author` works). Image and file assets always get a URL.
+   * With `limits`, a request that expands to more than that is refused before it is put together.
    */
-  async function query(options: QueryOptions & { expand?: string[] }): Promise<{ items: ContentDocument[]; total: number }> {
+  async function query({ limits, ...options }: QueryOptions & { expand?: string[]; limits?: ExpandLimits }): Promise<{ items: ContentDocument[]; total: number }> {
     const perspective = options.perspective ?? 'published'
+    const paths = (options.expand ?? []).map((path) => path.split('.'))
+    if (limits && paths.some((path) => path.length > limits.depth)) throw badRequest(`A path in "expand" can have at most ${limits.depth} parts`)
     const { items, total } = await list(options)
     const documents = items.map((record) => toContent(record, perspective))
+    const used = { references: 0, size: 0 }
+    const use = (kind: keyof typeof used, amount: number) => {
+      used[kind] += amount
+      if (limits && used[kind] > limits[kind]) throw badRequest('This "expand" gives too much at once. Use a lower "limit", or fewer and shorter paths')
+    }
+
+    /** What is not shown does not count either: that would tell visitors how large it is. */
+    const open = (id: string, type: string) => !!schema.getDocument(type)?.publicApi && !(options.publicOnly && id.includes('.'))
 
     // Parents before children, so `author.employer` finds the author already expanded.
-    for (const path of [...(options.expand ?? [])].sort((a, b) => a.split('.').length - b.split('.').length)) {
-      const slots = documents.flatMap((doc) => referencesAt(doc, path.split('.')))
+    for (const path of paths.sort((a, b) => a.length - b.length)) {
+      const slots: Slot[] = []
+      // Every place counts: a document that appears twice is one object here, but is written out twice.
+      for (const doc of documents) for (const slot of referencesAt(doc, path)) { use('references', 1); slots.push(slot) }
+      if (limits) {
+        const sizes = await publishedSizes(slots.map((s) => s.ref._ref), open)
+        for (const slot of slots) use('size', sizes.get(slot.ref._ref) ?? 0)
+      }
       const targets = await getMany(slots.map((s) => s.ref._ref))
       for (const slot of slots) {
         const target = targets.get(slot.ref._ref)
-        const visible = target && (perspective === 'draft' || (target.published && schema.getDocument(target.type)?.publicApi && !(options.publicOnly && target.id.includes('.'))))
+        const visible = target && (perspective === 'draft' || (target.published && open(target.id, target.type)))
         slot.replace(visible ? { ...toContent(target, perspective), ...(slot.ref._key && { _key: slot.ref._key }) } : null)
       }
     }
-    await resolveAssets(documents)
+    await resolveAssets(documents, paths.length ? (size) => use('size', size) : undefined)
     return { items: documents, total }
+  }
+
+  /** How long published documents are, without reading them. */
+  async function publishedSizes(ids: string[], open: (id: string, type: string) => boolean): Promise<Map<string, number>> {
+    const { rows } = await db.execute('SELECT id, doc_type, length(published_json) AS size FROM documents WHERE published_json IS NOT NULL AND id IN (SELECT value FROM json_each(?))', [JSON.stringify([...new Set(ids)])])
+    return new Map(rows.filter((r) => open(String(r.id), String(r.doc_type))).map((r) => [String(r.id), Number(r.size) + SYSTEM_SIZE]))
   }
 
   /** Documents that fit at least one of the scopes, as websites see them, in a fixed order. */
@@ -457,7 +553,7 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     return rows.map((row) => ({ ...toContent(toRecord(row), perspective), _rev: String(row.rev) }))
   }
 
-  async function resolveAssets(value: unknown): Promise<void> {
+  async function resolveAssets(value: unknown, use?: (size: number) => void): Promise<void> {
     const holders: Json[] = []
     const walk = (node: unknown) => {
       if (Array.isArray(node)) node.forEach(walk)
@@ -471,6 +567,10 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     if (!ids.length) return
     const { rows } = await db.execute(`SELECT * FROM media_assets WHERE id IN (${ids.map(() => '?').join(', ')})`, ids)
     const assets = new Map(rows.map((r) => [String(r.id), r]))
+    if (use) {
+      const sizes = new Map(rows.map((r) => [String(r.id), JSON.stringify([r.public_url, r.mime_type]).length + String(r.meta_json ?? '').length]))
+      for (const holder of holders) use(sizes.get(holder.asset._ref) ?? 0)
+    }
     for (const holder of holders) {
       const row = assets.get(holder.asset._ref)
       if (row) holder.asset = { ...holder.asset, url: row.public_url, mimeType: row.mime_type, size: row.size_bytes, ...JSON.parse(String(row.meta_json ?? '{}')) }
@@ -480,18 +580,20 @@ export function createContentStore({ db, schema, indexedFields = [], translation
   const versions = (id: string) => listVersions(db, id)
   const version = (id: string, versionId: number) => versionContent(db, id, versionId)
 
-  return { refreshSearch, versions, version, restore, importMany, translate, translationsOf, find, get, getMany, save, validate, publish, unpublish, discard, remove, list, query, scan, backlinks }
+  return { refreshSearch, versions, version, restore, importMany, applyAll, translate, translationsOf, find, get, getMany, save, validate, publish, unpublish, discard, remove, list, query, scan, backlinks }
 }
 export type ContentStore = ReturnType<typeof createContentStore>
 
-function referencesAt(root: Json, path: string[]): { ref: Json; replace: (value: unknown) => void }[] {
+interface Slot { ref: Json; replace: (value: unknown) => void }
+/** One at a time, so that counting them can stop halfway. */
+function* referencesAt(root: Json, path: string[]): Generator<Slot> {
   const [head, ...rest] = path
   const child = root?.[head]
-  const visit = (value: unknown, replace: (v: unknown) => void): ReturnType<typeof referencesAt> => {
-    if (Array.isArray(value)) return value.flatMap((item, i) => visit(item, (v) => { value[i] = v }))
-    if (!isObject(value)) return []
-    if (rest.length) return referencesAt(value, rest)
-    return typeof value._ref === 'string' ? [{ ref: value, replace }] : []
+  function* visit(value: unknown, replace: (v: unknown) => void): Generator<Slot> {
+    if (Array.isArray(value)) for (const [i, item] of value.entries()) yield* visit(item, (v) => { value[i] = v })
+    else if (!isObject(value)) return
+    else if (rest.length) yield* referencesAt(value, rest)
+    else if (typeof value._ref === 'string') yield { ref: value, replace }
   }
-  return visit(child, (v) => { root[head] = v })
+  yield* visit(child, (v) => { root[head] = v })
 }

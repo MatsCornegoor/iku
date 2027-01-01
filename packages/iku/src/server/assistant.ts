@@ -36,7 +36,7 @@ function describe(type: SchemaType, seen: string[] = []): string {
   }
 }
 
-const describeDocument = (type: SchemaType) => [
+export const describeDocument = (type: SchemaType) => [
   `## ${type.name} (${type.title})`, ...(type.description ? [type.description] : []),
   ...type.fields.filter((f) => f.type.hidden !== true).map((f) => `- ${f.name}${isRequired(f.type) ? ' (required)' : ''}${f.type.readOnly === true ? ' (read-only)' : ''}: ${describe(f.type)}${f.type.description ? `. ${f.type.description}` : ''}`),
 ].join('\n')
@@ -211,7 +211,7 @@ export function assistantTools(cms: Cms, user: CurrentUser) {
         inputSchema: z.object({ id: z.string().max(128), language: z.string().max(40) }),
         execute: run('start_translation', async ({ id, language }) => {
           await read(id)
-          const record = await cms.content.translate(id, language, user.id)
+          const record = await cms.content.translate(id, language, user)
           return { ...(await report(record)), content: record.draft }
         }),
       }),

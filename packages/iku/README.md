@@ -56,7 +56,8 @@ defineType({
 
 - **Field types:** string, text, number, boolean, date, datetime, url, email, slug, geopoint, image, file, reference, object, array, block (rich text), and your own named types.
 - **Per field:** `validation`, `initialValue`, `hidden`, `readOnly`, `group`, `fieldset`, and `components` to replace or wrap its `input`, `field`, `item` or `preview`.
-- **Who may change what:** `readOnly: ({ currentUser }) => currentUser?.role !== 'admin'` keeps editors from changing a field, or a whole type. The API checks this too, also for the assistant and MCP. With `hidden`, such a rule also protects the field, but editors can still read it through the API.
+- **Who may change what:** `readOnly: ({ currentUser }) => currentUser?.role !== 'admin'` keeps editors from changing a field, or a whole type. The API checks this too, also for the assistant and MCP. Publishing counts as changing: what an admin changed in such a field waits in the draft until an admin publishes it. With `hidden`, such a rule also keeps editors from changing the field.
+- **`hidden` does not keep anything secret.** It only leaves a field out of the form. Editors can read its value through the API, and once published **anyone can**, through the [public API](#reading-content), unless the type has `publicApi: false`.
 - **Validation** runs while typing and again on the server before publishing. Drafts may be incomplete.
 - **`indexedFields`** in the config adds a virtual column and index for fields you filter or sort on.
 - **`routes`** says where documents live on the site: `{ page: '', post: 'blog' }`.
@@ -226,6 +227,36 @@ claude mcp add --transport http my-site https://example.com/api/cms/mcp --header
 - **Types with `ai: false`** do not exist here either.
 - Apps that can only sign in with OAuth, such as Claude on the web, cannot connect yet.
 
+## Filling a site from a folder
+
+For a new site, write the content as files and let one command save it. It is made for AI agents: it needs no key and no running site, and every error says how to fix it.
+
+```sh
+npx iku-cms content:model                     # the document types and fields, and how to write them
+npx iku-cms content:apply content --dry-run   # only reports
+npx iku-cms content:apply content             # saves drafts; add --publish to put them online
+```
+
+```json
+{
+  "_id": "page-home",
+  "_type": "page",
+  "title": "Bakery Zon",
+  "slug": { "_type": "slug", "current": "home" },
+  "cover": { "_type": "image", "asset": "./images/bread.jpg", "alt": "A loaf of sourdough bread" },
+  "body": { "_markdown": "## Our bread\n\nBaked with **flour** and [time](/about)." }
+}
+```
+
+- **One `.json` file per document,** or a list of them, in any folder structure. Paths of images and files start at the folder that you apply, and cannot leave it.
+- **Rich text** can be Markdown. To mix it with images, write a list: `[{ "_markdown": "…" }, { "_type": "image", … }]`.
+- **Languages** are documents of their own, with `"language": "nl"` and the `_id` of the first one in `translationGroup`.
+- **All or nothing:** everything is checked first, and one error stops it. With `--publish`, documents that refer to each other go online together.
+- **Run it again** to save only what is different. A document that someone changed in the studio since is left alone and reported; `--replace` overwrites it, and the history keeps the earlier version. What you remove from the folder stays on the site.
+- **It writes to the database in `LIBSQL_URL`,** and says so first. Like other imports, it also fills in `readOnly` fields. `--json` gives output for programs.
+
+Scripts can do the same with `applyContent(cms, folder, { publish, replace, dryRun })` from `iku-cms/server`.
+
 ## Version history
 
 **History** in the menu above a document (•••) shows its versions: who changed or published it, and when. Click a version to see it in the form, with the fields that differ from now, and restore it. Restoring changes the draft, so what is live stays until you publish.
@@ -316,7 +347,11 @@ GET /api/cms/content/post?search=small+sites
 
 `search` finds documents with all the words, or parts of them, in any field. Capitals and accents make no difference. Matches in the title come first, unless you give an `order`. It also works in `fetchContent({ type, search })`.
 
-Filter operators: `eq ne gt gte lt lte in contains match defined`. Every document type is readable here once published; set `publicApi: false` on a type to keep it out. **Do this for anything personal, such as form submissions.** Documents with a dot in their id are never public: not here, and not through `fetchContent`, unless you pass `publicOnly: false` to its JSON form.
+Filter operators: `eq ne gt gte lt lte in contains match defined`.
+
+`expand` puts referenced documents in place of references. Here, a path can have 6 parts, such as `sections.button.page`, and one answer can follow 5,000 references and add 5 million characters. Asking for more gives a `400`. `fetchContent` has no such limits, so do not pass it an `expand` from the address of a page.
+
+Every document type is readable here once published, with all its fields, `hidden` ones too; set `publicApi: false` on a type to keep it out. **Do this for anything personal, such as form submissions.** Documents with a dot in their id are never public: not here, and not through `fetchContent`, unless you pass `publicOnly: false` to its JSON form.
 
 ## Moving from Sanity
 
@@ -352,6 +387,7 @@ Not carried over: version history, comments, scheduled releases, Sanity plugins,
 | --- | --- |
 | `doctor` | Checks settings, database, storage, broken references, and published content against the schema |
 | `user:create`, `export`, `import` | Accounts, and moving everything to another database |
+| `content:model`, `content:apply` | [Filling a site from a folder](#filling-a-site-from-a-folder) |
 | `schemas:sanity`, `import:sanity` | See above |
 
 Published pages stay cached until something is published in the studio. The command line cannot clear that cache: publish any document, or rebuild.
@@ -380,6 +416,7 @@ MEDIA_DIR=./data/media
 
 # --- App ---
 # Public address of the site. Used for the upload CORS rule and for the same-origin check behind a proxy.
+# Without it, that check believes the X-Forwarded-Host header.
 SITE_URL=
 # Header with the visitor's address, for example x-forwarded-for. See "Accounts and signing in".
 CLIENT_IP_HEADER=
