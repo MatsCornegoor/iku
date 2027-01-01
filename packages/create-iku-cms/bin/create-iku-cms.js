@@ -43,7 +43,7 @@ async function main() {
   cpSync(fileURLToPath(new URL('../template', import.meta.url)), target, { recursive: true })
   renameSync(join(target, '_gitignore'), join(target, '.gitignore'))
   for (const file of ['README.md', 'scripts/seed.ts', 'src/iku.config.ts', 'src/schemas/index.ts', 'src/app/layout.tsx', 'src/app/(site)/layout.tsx']) {
-    writeFileSync(join(target, file), readFileSync(join(target, file), 'utf8').replaceAll('Iku Journal', () => name))
+    writeFileSync(join(target, file), readFileSync(join(target, file), 'utf8').replaceAll('Iku Store', () => name))
   }
   const manifest = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'))
   manifest.name = basename(target).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'my-site'
