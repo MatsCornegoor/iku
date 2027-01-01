@@ -1,5 +1,6 @@
 import type { HistoryConfig } from './history.js'
-import { compileSchema, type NamedDefinition, type Schema } from './schema/index.js'
+import { type Plugin, withPlugins } from './plugins.js'
+import { compileSchema, type NamedDefinition, type Schema, SchemaError } from './schema/index.js'
 import { resolveTranslations, TRANSLATION_FIELDS, type Translations, type TranslationsConfig, withTranslationFields } from './translations.js'
 
 /** The content model. Shared by the server, the command line and the studio; the studio itself is set up with `createStudio`. */
@@ -18,17 +19,35 @@ export interface CmsConfig {
   history?: false | HistoryConfig
   /** Whether everyone also enters a code from an email to sign in. By default, that is when `RESEND_API_KEY` and `EMAIL_FROM` are set. */
   twoFactor?: boolean
+  /** Features to add, such as `redirects()`. How the studio looks is in `studio.tsx`. */
+  plugins?: Plugin[]
 }
 export interface ResolvedConfig extends Required<Omit<CmsConfig, 'types' | 'translations' | 'history' | 'twoFactor' | 'logo'>> { logo?: string; twoFactor?: boolean; /** Versions kept per document; 0 when history is off. */ history: number; schema: Schema; translations: Translations | null }
 
 export function defineConfig(config: CmsConfig): ResolvedConfig {
   if (config.logo !== undefined && !/^(\/|https?:|data:image\/)/.test(config.logo)) throw new Error(`The logo "${config.logo}" should start with a slash: "/logo.svg" is the file public/logo.svg`)
-  const translations = resolveTranslations(config.translations, config.types)
+  const { routes = {}, plugins = [] } = config
+  const compile = (some: Plugin[]) => {
+    const types = withPlugins(config.types, routes, some)
+    const translations = resolveTranslations(config.translations, types)
+    return { translations, schema: compileSchema(withTranslationFields(types, translations)) }
+  }
+  const { translations, schema } = naming(plugins, compile)
   return {
-    title: config.title, logo: config.logo, schema: compileSchema(withTranslationFields(config.types, translations)), routes: config.routes ?? {}, translations,
+    title: config.title, logo: config.logo, schema, routes, translations, plugins,
     history: config.history === false ? 0 : Math.max(1, Math.trunc(config.history?.versions ?? 50)),
     twoFactor: config.twoFactor,
     indexedFields: [...new Set([...(config.indexedFields ?? []), ...(translations ? TRANSLATION_FIELDS : [])])],
+  }
+}
+
+/** When the types are wrong since a certain plugin, the error has its name. */
+function naming<T>(plugins: Plugin[], compile: (some: Plugin[]) => T): T {
+  try { return compile(plugins) } catch (error) {
+    if (!(error instanceof SchemaError)) throw error
+    const works = (count: number) => { try { compile(plugins.slice(0, count)); return true } catch (e) { return !(e instanceof SchemaError) } }
+    const wrong = works(0) && plugins.find((_, i) => !works(i + 1))
+    throw wrong ? new Error(`The plugin "${wrong.name}" failed: ${error.message}`, { cause: error }) : error
   }
 }
 

@@ -164,6 +164,20 @@ export type SiteSettings = {
   navigation?: (CallToAction & { _type: "callToAction"; _key: string })[]
 }
 
+export type Redirect = {
+  _id: string
+  _type: "redirect"
+  _createdAt: string
+  _updatedAt: string
+  _publishedAt: string | null
+  _rev: string
+  slug?: string
+  target?: "page" | "url"
+  page?: Reference<"page" | "post" | "product">
+  url?: string
+  permanent?: boolean
+}
+
 export type RichText = ({
   _type: "block"
   children: {
@@ -220,6 +234,7 @@ declare module 'iku-cms' {
     author: Author
     category: Category
     siteSettings: SiteSettings
+    redirect: Redirect
   }
   /** Results of queries, for `fetchContent(query)` and `client.fetch(query)`. */
   interface IkuQueries {}

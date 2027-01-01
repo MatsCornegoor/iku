@@ -1,10 +1,12 @@
 import { draftMode } from 'next/headers'
 import { revalidateTag, unstable_cache } from 'next/cache'
+import { notFound as nextNotFound, permanentRedirect, redirect } from 'next/navigation'
 import { pathFor, type ResolvedConfig } from '../core/config.js'
 import type { IkuDocuments } from '../index.js'
 import type { ContentResult, GroqResult } from '../core/groq-types.js'
 import type { GroqParams } from '../core/groq.js'
 import { isObject } from '../core/paths.js'
+import { FORWARDED } from '../core/plugins.js'
 import type { Perspective, QueryOptions } from '../core/query.js'
 import { currentUser, type GetCms } from './http.js'
 
@@ -38,13 +40,13 @@ const isNothing = (value: any) => value == null || (Array.isArray(value) ? !valu
  * Cached until something is published, or the site is built again. Empty answers are not kept: visitors can make up
  * addresses without end. `next dev` always reads: commands such as `content:apply` cannot clear its cache.
  */
-function cached<A extends unknown[], T>(read: (...args: A) => Promise<T>, name: string): (...args: A) => Promise<T> {
+function cached<A extends unknown[], T>(read: (...args: A) => Promise<T>, name: string, tags: string[] = []): (...args: A) => Promise<T> {
   // Only an error keeps `unstable_cache` from storing the answer.
   const stored = unstable_cache(async (...args: A) => {
     const answer = await read(...args)
     if (isNothing(answer)) throw new Nothing(answer)
     return answer
-  }, [name, process.env.IKU_BUILD ?? ''], { tags: [TAG] })
+  }, [name, process.env.IKU_BUILD ?? ''], { tags: [TAG, ...tags] })
   return (...args) => process.env.NODE_ENV === 'development' ? read(...args) : stored(...args).catch((error) => { if (error instanceof Nothing) return error.answer as T; throw error })
 }
 
@@ -87,5 +89,15 @@ export function createSite(getCms: GetCms, config: ResolvedConfig) {
   const client = {
     fetch: <const Query extends string>(query: Query, params: GroqParams = {}, _options?: unknown): Promise<GroqResult<Query>> => cachedGroq(query, params),
   }
-  return { fetchContent, fetchTranslations, isPreviewing, client }
+  const cachedForward = cached(async (path: string) => (await getCms()).plugins.notFound(path), 'iku-not-found', [FORWARDED])
+  /**
+   * For a page that finds nothing: `if (!page) return notFound(path)`. Plugins may know where it went, and
+   * otherwise it is the `notFound` of Next.js. `path` is the address on the site, decoded.
+   */
+  async function notFound(path: string): Promise<never> {
+    const forward = config.plugins.length ? await cachedForward(`/${path.split('/').filter(Boolean).join('/')}`) : null
+    if (forward) (forward.permanent ? permanentRedirect : redirect)(forward.to)
+    nextNotFound()
+  }
+  return { fetchContent, fetchTranslations, isPreviewing, notFound, client }
 }

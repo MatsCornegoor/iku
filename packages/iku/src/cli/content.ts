@@ -8,7 +8,7 @@ import { Readable } from 'node:stream'
 import { isDeepStrictEqual } from 'node:util'
 import type { ResolvedConfig } from '../core/config.js'
 import { slugOf } from '../core/config.js'
-import { APPLIED, createContentStore, ID, type Json, MAX_BYTES } from '../core/content-store.js'
+import { APPLIED, ID, type Json, MAX_BYTES } from '../core/content-store.js'
 import { type Db, openDb } from '../core/db.js'
 import { type Env, readEnv } from '../core/env.js'
 import { ALLOWED, type AssetMeta, createMediaStore, createStorage, MAX_UPLOAD_BYTES, mimeForKey } from '../core/media-store.js'
@@ -16,6 +16,7 @@ import { isObject, type Path, pathToString } from '../core/paths.js'
 import { type CurrentUser, memberOf, type SchemaType, validateDocument } from '../core/schema/index.js'
 import { groupOf, isTranslated } from '../core/translations.js'
 import { type Cms, createCms } from '../server/cms.js'
+import { openContent } from '../server/plugins.js'
 import { imageSize, type ImageSize } from './image-size.js'
 import { markdownToBlocks } from './markdown.js'
 
@@ -516,6 +517,8 @@ export async function checkContent(cms: ContentCms, folder: ContentFolder, { pub
       else warnings.push(problem(d, path, message, marker.level === 'error' ? fix : undefined))
     }
     if (!plan.publish) continue
+    const stopped = await cms.content.events?.before({ id: d.id, type: d.type, document: d.content, previous: existing.get(d.id)?.published ?? null })
+    if (stopped) errors.push(problem(d, '', stopped, 'A plugin of this site stops it. Change what it asks for'))
     for (const r of references) {
       if (r.asset || r.weak || r.id === d.id || !typeOf(r.id) || online(r.id)) continue
       const reason = planOf.get(r.id)?.reason
@@ -628,7 +631,7 @@ export async function applyContent(cms: ContentCms, folder: string, { dryRun = f
 export async function openForReading(config: ResolvedConfig, env: Env): Promise<{ cms: ContentCms; missing: boolean; close: () => Promise<void> }> {
   const connect = (db: Db): ContentCms => ({
     config, db, media: createMediaStore({ db, storage: createStorage(env) }),
-    content: createContentStore({ db, schema: config.schema, indexedFields: config.indexedFields, translations: config.translations, history: config.history }),
+    content: openContent(db, config).content,
   })
   const local = env.LIBSQL_URL.startsWith('file:')
   if (!local || existsSync(env.LIBSQL_URL.slice('file:'.length).split('?')[0])) {

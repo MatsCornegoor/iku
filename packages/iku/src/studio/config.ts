@@ -152,6 +152,8 @@ export interface StructureOptions {
   icon?: IconType
   structure?: (S: StructureBuilder, context: StructureContext) => StructureNode | Builder<StructureNode>
   defaultDocumentNode?: DefaultDocumentNode
+  /** Document types that belong to this tool. A structure that is not written out leaves them to it. */
+  ownTypes?: string[]
 }
 
 export interface Studio extends ConfigContext {
@@ -225,8 +227,8 @@ export function templateValue(template: Template, parameters: unknown, context: 
   return { ...initialValueOf(context.schema.getDocument(template.schemaType)!, context), ...value, _type: template.schemaType }
 }
 
-export function buildStructure(options: StructureOptions, context: StructureContext) {
-  const S = createStructureBuilder(context.schema)
+export function buildStructure(options: StructureOptions, context: StructureContext & { tools?: Tool[] }) {
+  const S = createStructureBuilder(context.schema, context.tools?.flatMap((t) => t.options?.ownTypes ?? []))
   const root = unwrap<StructureNode>(options.structure?.(S, context) ?? S.defaults())
   const defaultDocument = (schemaType: string, documentId: string) => {
     const custom = options.defaultDocumentNode?.(S, { ...context, schemaType, documentId })

@@ -33,7 +33,7 @@ This uses a SQLite file and a media folder in `./data`; add that folder to `.git
 
 | File | What it does |
 | --- | --- |
-| `iku.config.ts` | The content model |
+| `iku.config.ts` | The content model, and [plugins](#plugins) that add a feature |
 | `iku.ts` | Connects it to Next.js: `fetchContent`, `isPreviewing`, `currentUser` |
 | `studio.tsx`, `plugins/index.ts` | How the studio looks and works, and your own plugins |
 | `app/admin/[[...path]]/page.tsx`, `app/api/cms/[...path]/route.ts` | The studio and its API. These two addresses are fixed for now |
@@ -141,6 +141,8 @@ The demo has an animated one in `src/login-background.tsx`, with its colours, si
 
 ### Your own plugins
 
+These change how the studio looks and works. For a feature with its own content or code on the server, see [Plugins](#plugins).
+
 Keep small, project-specific plugins in a `plugins` folder next to `studio.tsx`, one file each, and list them in its `index.ts`. `npx iku-cms init` makes the folder.
 
 ```ts
@@ -202,6 +204,73 @@ For Tailwind classes of your own, add `plugins/plugins.css` and import it in the
 @import "iku-cms/theme.css";
 @source "./";
 ```
+
+## Plugins
+
+A plugin adds a feature to the site. One line in `iku.config.ts` turns it on, and without that line nothing of it is there:
+
+```ts
+import { redirects } from 'iku-cms/plugins/redirects'
+
+export default defineConfig({ title: 'My site', types, routes: { page: '', post: 'blog' }, plugins: [redirects()] })
+```
+
+### Redirects
+
+Keeps old addresses working. Let your page end with the `notFound` of your `iku.ts`, in place of the one of Next.js:
+
+```tsx
+// iku.ts: export const { fetchContent, notFound, … } = createIku(config)
+if (!post) return notFound(`/blog/${slug}`) // the address of this page, decoded
+```
+
+- **By itself:** when a published page gets another slug or language and you publish it, its old address leads to the new one. That stays right when it moves again, or back.
+- **By hand:** under **Redirects** in the studio, from an old path to a page or to another address, permanent (308) or temporary (307). Like all content, it counts once it is published.
+- **A real page always wins.** Redirects are only looked up when there is no page, so other pages do not get slower. The answer is kept like a page, until something is published.
+- **A page that is not online** gives a 404, also at its old addresses.
+- **What comes after a `?`** does not count and is not passed on: `/old?a=1` goes where `/old` goes. Leave out the slash at the end of an old address; Next.js already sends `/old/` to `/old`.
+- **Moving back** needs `withIku`, or a host such as Vercel. It tells browsers to ask again each time, where they would otherwise remember a permanent redirect for good.
+- **Not noticed:** a page that was offline when its slug changed, and a change of `routes` in the config. Add those by hand.
+
+### Making one
+
+`definePlugin` from `iku-cms` makes a plugin for `iku.config.ts`. Each part is optional, except the name:
+
+```ts
+// plugins/forms/index.ts
+import { definePlugin } from 'iku-cms'
+
+export const forms = definePlugin(({ to }: { to: string }) => ({
+  name: 'forms',
+  types: [{ name: 'submission', type: 'document', publicApi: false, ai: false, fields: [{ name: 'message', type: 'text' }] }],
+  adjust: { page: (type) => ({ ...type, fields: [...type.fields, { name: 'showForm', type: 'boolean' }] }) },
+  server: async () => (typeof window === 'undefined' ? (await import('./server')).server(to) : {}),
+  studio: () => (typeof window === 'undefined' ? {} : import('./studio')),
+}))
+
+// plugins/forms/server.ts
+import type { PluginServer } from 'iku-cms'
+
+export const server = (to: string): PluginServer => ({
+  events: { beforePublish: ({ type, document }) => { if (type === 'page' && document.showForm && !to) return 'Set an address for the form first' } },
+  routes: [{ method: 'POST', path: 'send', access: 'public', handler: async ({ request, content }) => {
+    const { message } = await request.json()
+    await content.save(crypto.randomUUID(), { _type: 'submission', message: String(message) }, null)
+  } }],
+})
+```
+
+| Part | What it does |
+| --- | --- |
+| `types` | Document types and others. A function gets `{ types, routes }` of the site. |
+| `adjust` | Changes a type that exists, such as a field more. |
+| `server`: `events` | `beforePublish` can return a text, which stops it and is shown to the editor. `afterPublish` runs when it is online; an error there is only logged. `notFound` can send visitors elsewhere. The first two run for the studio, the command line and imports alike. |
+| `server`: `routes` | At `/api/cms/plugins/<name>/<path>`. `access` is `public`, `editor` or `admin`. Public ones take 10 kB, unless `maxBytes` says otherwise. Call `clearCache()` after changing something public. |
+| `studio` | The default export of that file: everything in [the table above](#your-own-plugins), made with `definePlugin` from `iku-cms/studio` and called, as in `studio.tsx`. |
+
+- **Two files, two conditions.** The server, your pages and the studio all read `iku.config.ts`. With `typeof window`, written just like this, Next.js leaves the screens out of your pages and the server code out of the browser.
+- **Mistakes** have the name of the plugin. Two with one name, or with the same type, are refused.
+- **A plugin can do everything that your own code can.** Only use those you trust.
 
 ## The assistant
 

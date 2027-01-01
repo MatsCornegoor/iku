@@ -15,7 +15,7 @@ import { type Budget, createBudget, timed } from '../server/budget.js'
 import { readQuery } from '../server/params.js'
 import { groqFor } from '../server/queries.js'
 import { summarize } from '../server/summaries.js'
-import { type Access, body, clientIp, type GetCms, type Handler, type Identify, isHttps, respond, SESSION_COOKIE } from './http.js'
+import { type Access, body, clientIp, type GetCms, type Handler, type Identify, isHttps, readBytes, respond, SESSION_COOKIE } from './http.js'
 import { revalidateContent } from './site.js'
 
 const PUBLIC = { headers: { 'access-control-allow-origin': '*' } }
@@ -66,8 +66,9 @@ const byKey: Identify = async (cms, request) => {
 }
 const localOnly = (cms: Cms) => { if (cms.media.storage.name !== 'local') throw notFound('File') }
 
+type Route = [method: string, path: string, access: Access, handler: Handler]
 /** Method, path (`*` matches one part, `**` the rest), who may use it, and what it does. */
-const ROUTES: [method: string, path: string, access: Access, handler: Handler][] = [
+const ROUTES: Route[] = [
   ['GET', 'health', 'public', async ({ cms }) => {
     const start = performance.now()
     await cms.db.execute('SELECT 1')
@@ -243,6 +244,18 @@ const ROUTES: [method: string, path: string, access: Access, handler: Handler][]
   ['DELETE', 'media/*', 'editor', async ({ params: [id], cms }) => cms.media.remove(id)],
 ]
 
+/** The routes of one plugin, behind its name. They go through the same checks as the others. */
+async function pluginRoutes(getCms: GetCms, name = ''): Promise<Route[]> {
+  const { plugins } = await getCms()
+  return (await plugins.routes(name)).map((route) => [route.method, ['plugins', name, ...route.path.split('/')].filter(Boolean).join('/'), route.access, async ({ request, params, cms, user }) => {
+    const open = route.access === 'public'
+    if (open) countRequest(cms, request)
+    // Read here, so that a plugin cannot forget to limit it.
+    const sized = request.body ? new NextRequest(request.url, { method: request.method, headers: request.headers, body: await readBytes(request, route.maxBytes ?? (open ? SMALL : undefined)) }) : request
+    return plugins.attempt(name, `${route.method} ${route.path}`, () => route.handler({ request: sized, params, user, config: cms.config, content: cms.content, clearCache: revalidateContent }), true)
+  }])
+}
+
 /** The values behind the wildcards, or null when the path does not match. */
 export function matchPath(pattern: string, path: string[]): string[] | null {
   const parts = pattern.split('/')
@@ -260,8 +273,10 @@ export function createHandlers(getCms: GetCms) {
   async function dispatch(request: NextRequest, path: string[], who?: Identify): Promise<Response> {
     const method = request.method === 'HEAD' ? 'GET' : request.method
     if (method === 'POST' && path.join('/') === 'batch' && !who) return respond(getCms, request, 'editor', batch, [])
+    let routes = ROUTES
+    if (path[0] === 'plugins') try { routes = await pluginRoutes(getCms, path[1]) } catch (error) { return respond(getCms, request, 'public', () => { throw error }, []) }
     let wrongMethod = false
-    for (const [routeMethod, pattern, access, handler] of ROUTES) {
+    for (const [routeMethod, pattern, access, handler] of routes) {
       const found = matchPath(pattern, path)
       if (found && routeMethod === method) return respond(getCms, request, access, handler, found, pattern === MCP ? byKey : who)
       wrongMethod ||= !!found
