@@ -99,7 +99,7 @@ const product = defineType({
     defineField({ name: 'soldOut', type: 'boolean', title: 'Sold out', group: 'content', description: 'Stays in the shop, but cannot be added to the cart.', initialValue: false }),
     defineField({ name: 'summary', type: 'text', title: 'Short description', rows: 3, group: 'content', components: { input: CharacterCount }, validation: (rule) => rule.required() }),
     defineField({
-      name: 'images', type: 'array', group: 'content', description: 'The first one is used in the shop. Square pictures work best.', options: { layout: 'grid' },
+      name: 'images', type: 'array', group: 'content', description: 'The first one is used in the shop. Square pictures work best.',
       of: [defineArrayMember({
         type: 'image', options: { hotspot: true },
         fields: [defineField({ name: 'alt', type: 'string', title: 'Alternative text', validation: (rule) => rule.required().warning('Describe the image for people who cannot see it') })],

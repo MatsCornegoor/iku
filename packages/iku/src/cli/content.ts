@@ -436,7 +436,7 @@ export interface ContentPlan {
   /** What `writeContent` needs. */
   changes: Parameters<Cms['content']['applyAll']>[0]; texts: { id: string; alt: string }[]
 }
-type ContentCms = Pick<Cms, 'config' | 'db' | 'content' | 'media'>
+export type ContentCms = Pick<Cms, 'config' | 'db' | 'content' | 'media'>
 
 /** Compares a folder with the database and decides what to do, without changing anything. Nothing may be written when there are errors. */
 export async function checkContent(cms: ContentCms, folder: ContentFolder, { publish = false, replace = false }: ContentOptions = {}): Promise<ContentPlan> {
@@ -624,8 +624,8 @@ export async function applyContent(cms: ContentCms, folder: string, { dryRun = f
   return { ...plan, written }
 }
 
-/** Opens the database without making tables or changing anything. One that does not exist yet counts as empty. */
-async function openForReading(config: ResolvedConfig, env: Env): Promise<{ cms: ContentCms; close: () => Promise<void> }> {
+/** Opens the database without making tables or changing anything. One that does not exist yet counts as empty, and is then `missing`. */
+export async function openForReading(config: ResolvedConfig, env: Env): Promise<{ cms: ContentCms; missing: boolean; close: () => Promise<void> }> {
   const connect = (db: Db): ContentCms => ({
     config, db, media: createMediaStore({ db, storage: createStorage(env) }),
     content: createContentStore({ db, schema: config.schema, indexedFields: config.indexedFields, translations: config.translations, history: config.history }),
@@ -635,14 +635,14 @@ async function openForReading(config: ResolvedConfig, env: Env): Promise<{ cms: 
     const db = openDb(env.LIBSQL_URL, env.LIBSQL_AUTH_TOKEN)
     try {
       const tables = (await db.execute(`SELECT name FROM sqlite_master WHERE name IN ('documents', 'media_assets', 'document_versions')`)).rows.length
-      if (tables === 3) return { cms: connect(db), close: async () => db.close() }
+      if (tables === 3) return { cms: connect(db), missing: false, close: async () => db.close() }
       if (tables) throw new Error('This database is from an older version. Run `npx iku-cms migrate` first')
       db.close()
     } catch (error) { db.close(); throw error }
   }
   const folder = await mkdtemp(join(tmpdir(), 'iku-empty-'))
   const cms = await createCms(config, { env: { ...env, LIBSQL_URL: `file:${join(folder, 'empty.db')}`, LIBSQL_AUTH_TOKEN: undefined, ADMIN_EMAIL: undefined, ADMIN_PASSWORD: undefined } })
-  return { cms, close: async () => { cms.db.close(); await rm(folder, { recursive: true, force: true }) } }
+  return { cms, missing: true, close: async () => { cms.db.close(); await rm(folder, { recursive: true, force: true }) } }
 }
 
 /** Where the content goes, without anything secret that is in the address. */
