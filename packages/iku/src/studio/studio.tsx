@@ -2,6 +2,7 @@
 import { ChevronsUpDownIcon, ExternalLinkIcon, LogOutIcon, MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, SearchIcon, SettingsIcon } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { pathFor, type ResolvedConfig } from '../core/config.js'
+import { loadPart } from '../core/plugins.js'
 import type { Perspective } from '../core/query.js'
 import type { CurrentUser } from '../core/schema/index.js'
 import type { DocumentSummary } from '../server/summaries.js'
@@ -14,15 +15,35 @@ import { defaults } from './defaults.js'
 import { OPEN, OpenPreview } from './open-preview.js'
 import { Settings, SETTINGS, useScheme } from './settings.js'
 import { SummaryRow } from './summary-row.js'
-import { Avatar, Button, Dialog, Icon, IconButton, type IconType, Menu, ToastProvider, Tooltip, Select, StatusDot } from './ui.js'
+import { Avatar, Button, Dialog, Icon, IconButton, type IconType, Loading, Menu, ToastProvider, Tooltip, Select, StatusDot } from './ui.js'
 import { useApi, useDebounced } from './use-data.js'
 import { assistantTool, dashboardTool } from './workspace.js'
 
+interface StudioProps { user: CurrentUser; dev?: boolean; assistant?: boolean }
 /** Makes the studio component for a content model. Export it from a file that starts with 'use client'. */
 export function createStudio(cms: ResolvedConfig, config: StudioConfig = {}) {
   const withDefaults: StudioConfig = { ...config, plugins: [defaults(), ...(config.plugins ?? [])] }
-  return function Studio({ user, dev = false, assistant = false }: { user: CurrentUser; dev?: boolean; assistant?: boolean }) {
+  if (cms.plugins.some((p) => p.studio)) return createStudioWithPlugins(cms, withDefaults)
+  return function Studio({ user, dev = false, assistant = false }: StudioProps) {
     return <StudioRoot cms={cms} config={withDefaults} user={user} dev={dev} assistant={assistant} />
+  }
+}
+
+/** Plugins in `iku.config.ts` have their screens in files that only the browser loads, so the studio waits for those. */
+function createStudioWithPlugins(cms: ResolvedConfig, config: StudioConfig) {
+  let loading: Promise<StudioConfig> | undefined
+  const load = async (): Promise<StudioConfig> => {
+    const parts = await Promise.all(cms.plugins.map(async ({ name, studio }) => {
+      try { return { name, ...(studio && await loadPart(studio)) } } catch (error) { throw new Error(`The studio part of the plugin "${name}" failed: ${error instanceof Error ? error.message : error}`, { cause: error }) }
+    }))
+    // Last, so that the lists of the site itself stay on top.
+    return { ...config, plugins: [...config.plugins!, ...parts] }
+  }
+  return function Studio({ user, dev = false, assistant = false }: StudioProps) {
+    const [complete, setComplete] = useState<StudioConfig>()
+    const [scheme] = useScheme()
+    useEffect(() => { (loading ??= load()).then(setComplete, (error) => setComplete(() => { throw error })) }, [])
+    return complete ? <StudioRoot cms={cms} config={complete} user={user} dev={dev} assistant={assistant} /> : <div className="studio min-h-dvh" data-scheme={scheme}><Loading /></div>
   }
 }
 

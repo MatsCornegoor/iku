@@ -1,6 +1,6 @@
 import { type Auth, createAuth } from '../core/auth.js'
 import type { ResolvedConfig } from '../core/config.js'
-import { type ContentStore, createContentStore } from '../core/content-store.js'
+import type { ContentStore } from '../core/content-store.js'
 import { type Db, openDb } from '../core/db.js'
 import { type Env, readEnv } from '../core/env.js'
 import { createGroq, type Groq } from '../core/groq.js'
@@ -10,8 +10,9 @@ import { createMediaStore, createStorage, type MediaStore } from '../core/media-
 import { migrate } from '../core/migrate.js'
 import { fillLanguage } from '../core/translations.js'
 import { createPresence, type Presence } from '../core/presence.js'
+import { openContent, type PluginRunner } from './plugins.js'
 
-export interface Cms { env: Env; config: ResolvedConfig; db: Db; content: ContentStore; media: MediaStore; auth: Auth; presence: Presence; groq: Groq }
+export interface Cms { env: Env; config: ResolvedConfig; db: Db; content: ContentStore; media: MediaStore; auth: Auth; presence: Presence; groq: Groq; plugins: PluginRunner }
 
 /** Opens the database, brings its tables up to date, and connects everything. Close it with `cms.db.close()`. */
 export async function createCms(config: ResolvedConfig, options: { env?: Env; db?: Db } = {}): Promise<Cms> {
@@ -34,11 +35,11 @@ export async function createCms(config: ResolvedConfig, options: { env?: Env; db
     }
     const storage = createStorage(env)
     log.info('cms.ready', { ms: Math.round(performance.now() - start), database: env.LIBSQL_URL.split(':')[0], storage: storage.name })
-    const content = createContentStore({ db, schema: config.schema, indexedFields: config.indexedFields, translations: config.translations, history: config.history })
+    const { content, plugins } = openContent(db, config)
     const indexed = await content.refreshSearch()
     if (indexed) log.info('search.refreshed', { documents: indexed })
     const media = createMediaStore({ db, storage })
-    return { env, config, db, auth, content, media, presence: createPresence(db), groq: createGroq({ content, assets: media.getMany }) }
+    return { env, config, db, auth, content, media, presence: createPresence(db), groq: createGroq({ content, assets: media.getMany }), plugins }
   } catch (error) {
     if (!options.db) db.close()
     throw error

@@ -1,9 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
 import { cache } from 'react'
 import { editable } from 'iku-cms'
-import { fetchContent, fetchTranslations } from '@/iku'
+import { fetchContent, fetchTranslations, notFound } from '@/iku'
 import config from '@/iku.config'
 import { PostArticle } from '@/site/content'
 import { Sections } from '@/site/sections'
@@ -49,7 +48,8 @@ export default async function SitePage(props: Props) {
   const path = await pathOf(props)
   // "home" is served at / only.
   const doc = path.split('/').at(-1) === 'home' ? null : await load(path)
-  if (!doc) notFound()
+  // Or to where the page went, which the redirects know.
+  if (!doc) return notFound(path)
   const others = (await fetchTranslations(doc)).filter((v) => v.language !== doc.language && v.path)
   return (
     <div lang={doc.language}>

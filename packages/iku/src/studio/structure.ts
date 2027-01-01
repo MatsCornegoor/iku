@@ -93,7 +93,8 @@ class ViewBuilder extends Builder<View> {
 }
 
 export type StructureBuilder = ReturnType<typeof createStructureBuilder>
-export function createStructureBuilder(schema: Schema) {
+/** `elsewhere` are the types that have a tool of their own. */
+export function createStructureBuilder(schema: Schema, elsewhere: string[] = []) {
   const typeOf = (name: string) => {
     const type = schema.getDocument(name)
     if (!type) throw new Error(`Structure: unknown document type "${name}"`)
@@ -125,7 +126,7 @@ export function createStructureBuilder(schema: Schema) {
       form: () => new ViewBuilder({ type: 'form', id: 'editor', title: 'Editor' }),
       component: (component: ComponentType<ViewProps>) => new ViewBuilder({ type: 'component', id: '', title: '', component }),
     },
-    defaults: () => S.list().title('Content').items(S.documentTypeListItems()),
+    defaults: () => S.list().title('Content').items(schema.documentTypes.filter((t) => !elsewhere.includes(t.name)).map((t) => S.documentTypeListItem(t.name))),
   }
   return S
 }

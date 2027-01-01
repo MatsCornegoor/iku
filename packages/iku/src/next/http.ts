@@ -81,7 +81,7 @@ export const isHttps = (request: NextRequest) =>
 const MAX_BODY = 5_000_000
 
 /** Counts while reading, because `Content-Length` can be missing or wrong. */
-async function readText(request: NextRequest, max: number): Promise<string> {
+export async function readBytes(request: NextRequest, max = MAX_BODY): Promise<Buffer<ArrayBuffer>> {
   const parts: Uint8Array[] = []
   let size = 0
   const reader = request.body?.getReader()
@@ -95,11 +95,11 @@ async function readText(request: NextRequest, max: number): Promise<string> {
     }
     parts.push(value)
   }
-  return Buffer.concat(parts).toString('utf8')
+  return Buffer.concat(parts)
 }
 
 export async function body<T extends z.ZodType>(request: NextRequest, shape: T, max = MAX_BODY): Promise<z.output<T>> {
-  const text = await readText(request, max)
+  const text = (await readBytes(request, max)).toString('utf8')
   let json: unknown
   try { json = JSON.parse(text) } catch { throw badRequest('The request body is not valid JSON') }
   const parsed = shape.safeParse(json)

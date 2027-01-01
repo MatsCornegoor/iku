@@ -41,6 +41,14 @@ export const PUBLIC_EXPAND: ExpandLimits = { depth: 6, references: 5000, size: 5
 /** The fields that `toContent` adds to each document, roughly. */
 const SYSTEM_SIZE = 300
 
+/** A document that goes online. `previous` is what was online until now. */
+export interface Publishing { id: string; type: string; document: Json; previous: Json | null; user?: CurrentUser }
+export interface PublishEvents {
+  /** Gives the reason when it has to be stopped. */
+  before: (publishing: Publishing) => Promise<string | undefined>
+  after: (publishing: Publishing) => Promise<void>
+}
+
 type Who = CurrentUser | string
 const idOf = (who: Who | undefined) => typeof who === 'object' ? who.id : who
 
@@ -77,7 +85,7 @@ export function extractReferences(value: unknown, path: Path = []): { target: st
   return Object.entries(value).flatMap(([key, child]) => extractReferences(child, [...path, key]))
 }
 
-export function createContentStore({ db, schema, indexedFields = [], translations = null, history = 0 }: { db: Db; schema: Schema; indexedFields?: string[]; translations?: Translations | null; /** Versions kept per document. */ history?: number }) {
+export function createContentStore({ db, schema, indexedFields = [], translations = null, history = 0, events }: { db: Db; schema: Schema; indexedFields?: string[]; translations?: Translations | null; /** Versions kept per document. */ history?: number; /** What plugins do around publishing. */ events?: PublishEvents }) {
   /** Every document of a translated type has a language, however it got here. */
   const withLanguage = <T extends Json | null>(document: T): T =>
     document && isTranslated(translations, document._type) && typeof document.language !== 'string' ? { ...document, language: translations!.defaultLanguage } : document
@@ -252,6 +260,14 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     }
   }
 
+  /** Before anything is written, so that it is all or nothing. */
+  async function assertNotStopped(list: Publishing[]) {
+    for (const publishing of list) {
+      const message = await events?.before(publishing)
+      if (message) throw new AppError(422, 'validation_failed', list.length > 1 ? `${publishing.id}: ${message}` : message, { markers: [{ level: 'error', path: [], message }] })
+    }
+  }
+
   async function publish(id: string, rev: string, currentUser?: CurrentUser): Promise<DocumentRecord> {
     const current = await get(id)
     if (current.rev !== rev) return lostRace(id)
@@ -261,6 +277,8 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     if (markers.some((m) => m.level === 'error')) {
       throw new AppError(422, 'validation_failed', 'Fix the errors in this document before publishing', { markers })
     }
+    const publishing = { id, type: current.type, document: current.draft, previous: current.published, user: currentUser }
+    await assertNotStopped([publishing])
     const nextRev = randomUUID()
     const now = Date.now()
     const taken = slugTaken(id, current.draft)
@@ -275,6 +293,7 @@ export function createContentStore({ db, schema, indexedFields = [], translation
       const message = `Another published ${current.type} already uses the slug "${slugOf(current.draft)}"`
       throw new AppError(422, 'validation_failed', message, { markers: [{ level: 'error', path: ['slug'], message }] })
     }
+    await events?.after(publishing)
     return get(id)
   }
 
@@ -418,6 +437,13 @@ export function createContentStore({ db, schema, indexedFields = [], translation
   async function importMany(documents: ImportedDocument[], { replace = false } = {}): Promise<{ created: string[]; replaced: string[]; skipped: string[] }> {
     const result = { created: [] as string[], replaced: [] as string[], skipped: [] as string[] }
     const existing = await getMany(documents.map((d) => d.id))
+    const publishing = !events ? [] : documents.flatMap(({ id, published }) => {
+      const before = existing.get(id)
+      const document = withLanguage(published)
+      if (!document || (before && (!replace || JSON.stringify(before.published) === JSON.stringify(document)))) return []
+      return [{ id, type: String(document._type), document, previous: before?.published ?? null }]
+    })
+    await assertNotStopped(publishing)
     for (let i = 0; i < documents.length; i += 50) {
       await db.batch(documents.slice(i, i + 50).flatMap((d) => {
         if (!ID.test(d.id)) throw badRequest(`Invalid document id "${d.id}"`)
@@ -437,6 +463,7 @@ export function createContentStore({ db, schema, indexedFields = [], translation
         ]
       }))
     }
+    for (const p of publishing) await events?.after(p)
     return result
   }
 
@@ -447,6 +474,8 @@ export function createContentStore({ db, schema, indexedFields = [], translation
   async function applyAll(changes: AppliedDocument[]): Promise<void> {
     if (!changes.length) return
     const existing = await getMany(changes.map((c) => c.id))
+    const publishing = changes.filter((c) => c.publish).map(({ id, draft }): Publishing => ({ id, type: draft._type, document: draft, previous: existing.get(id)?.published ?? null }))
+    await assertNotStopped(publishing)
     const now = Date.now()
     /** Breaks off the whole transaction when the condition is true, as a draft cannot be empty. */
     const stopIf = (condition: string, args: unknown[]) => ({ sql: `INSERT INTO documents (id, draft_json, rev, created_at, updated_at) SELECT '${APPLIED}stop', NULL, '', 0, 0 WHERE ${condition}`, args })
@@ -487,6 +516,7 @@ export function createContentStore({ db, schema, indexedFields = [], translation
       if (!isConstraintError(error, 'draft_json')) throw error
       throw conflict('rev_mismatch', 'Someone changed this content at the same moment, so no documents were written. Run this again')
     }
+    for (const p of publishing) await events?.after(p)
   }
 
   const toContent = (record: DocumentRecord, perspective: Perspective): ContentDocument => ({
@@ -580,7 +610,7 @@ export function createContentStore({ db, schema, indexedFields = [], translation
   const versions = (id: string) => listVersions(db, id)
   const version = (id: string, versionId: number) => versionContent(db, id, versionId)
 
-  return { refreshSearch, versions, version, restore, importMany, applyAll, translate, translationsOf, find, get, getMany, save, validate, publish, unpublish, discard, remove, list, query, scan, backlinks }
+  return { events, refreshSearch, versions, version, restore, importMany, applyAll, translate, translationsOf, find, get, getMany, save, validate, publish, unpublish, discard, remove, list, query, scan, backlinks }
 }
 export type ContentStore = ReturnType<typeof createContentStore>
 
