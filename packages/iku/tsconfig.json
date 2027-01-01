@@ -13,6 +13,7 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "declaration": true,
+    "allowJs": true,
     "rootDir": "src",
     "outDir": "dist"
   },

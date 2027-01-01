@@ -7,11 +7,13 @@ import { PUBLIC_EXPAND } from '../core/content-store.js'
 import { AppError, badRequest, notFound } from '../core/errors.js'
 import { MEDIA_CHOICES, type MediaQuery } from '../core/media-store.js'
 import type { Perspective } from '../core/query.js'
+import type { CurrentUser } from '../core/schema/index.js'
 import type { Cms } from '../server/cms.js'
 import { chat } from '../server/assistant.js'
 import { mcp, wrongKey } from '../server/mcp.js'
 import { type Budget, createBudget, timed } from '../server/budget.js'
 import { readQuery } from '../server/params.js'
+import { groqFor } from '../server/queries.js'
 import { summarize } from '../server/summaries.js'
 import { type Access, body, clientIp, type GetCms, type Handler, type Identify, isHttps, readBytes, respond, SESSION_COOKIE } from './http.js'
 import { revalidateContent } from './site.js'
@@ -20,13 +22,13 @@ const PUBLIC = { headers: { 'access-control-allow-origin': '*' } }
 const typesOf = (search: URLSearchParams) => search.get('type')?.split(',')
 const publicType = (cms: Cms, type: string) => { if (!cms.config.schema.getDocument(type)?.publicApi) throw notFound('Content type') }
 /** Lists filtered with GROQ in the structure, or in the options of a reference. */
-async function idsFromGroq(cms: Cms, search: URLSearchParams, perspective: Perspective): Promise<string[] | undefined> {
+async function idsFromGroq(cms: Cms, user: CurrentUser, search: URLSearchParams, perspective: Perspective): Promise<string[] | undefined> {
   const filter = search.get('groq')
   if (!filter) return undefined
   let params = {}
   try { params = JSON.parse(search.get('params') ?? '{}') } catch { throw badRequest('"params" must be a JSON object') }
   const types = typesOf(search)?.filter(Boolean)
-  const ids = await cms.groq(`*[${types?.length ? '_type in $ikuTypes && ' : ''}(${filter})]._id`, { ...params, ikuTypes: types }, { perspective, maxMs: GROQ_MS })
+  const ids = await groqFor(cms, user, `*[${types?.length ? '_type in $ikuTypes && ' : ''}(${filter})]._id`, { ...params, ikuTypes: types }, { perspective })
   if (!Array.isArray(ids)) throw badRequest('This GROQ filter does not select documents')
   return ids
 }
@@ -34,15 +36,11 @@ async function idsFromGroq(cms: Cms, search: URLSearchParams, perspective: Persp
 const SMALL = 10_000
 const fileIds = z.array(z.string().max(200)).min(1).max(1000)
 const tagNames = z.array(z.string().max(60)).max(50)
-/** One slow query keeps everyone else waiting. */
-const GROQ_MS = 3000
 const BUSY = 'Too many requests. Try again in a minute.'
 /** Per minute. Requests are only counted for visitors whose address is known. Searches read everything, so those count in milliseconds, also for all visitors together. */
 const requests = createBudget(600, BUSY)
 const visitorSearching = createBudget(5_000, BUSY)
 const searching = createBudget(20_000, BUSY)
-/** GROQ of one editor, in milliseconds. */
-const queries = createBudget(20_000, 'Your queries take too much time. Try again in a minute.')
 function countRequest(cms: Cms, request: NextRequest): string | undefined {
   const visitor = clientIp(request, cms.env.CLIENT_IP_HEADER)
   if (visitor) { requests.assert(visitor); requests.spend(visitor, 1) }
@@ -123,13 +121,13 @@ const ROUTES: Route[] = [
     const ids = search.get('ids')?.split(',').filter(Boolean).slice(0, 200)
     if (ids) return { items: await summarize(cms, [...(await cms.content.getMany(ids)).values()]), total: ids.length }
     const perspective = search.get('perspective') === 'published' ? 'published' : 'draft'
-    const result = await cms.content.list({ ...readQuery(search), type: typesOf(search), ids: search.get('groq') ? await timed([[queries, user.id]], () => idsFromGroq(cms, search, perspective)) : undefined, unpublished: search.has('unpublished'), perspective })
+    const result = await cms.content.list({ ...readQuery(search), type: typesOf(search), ids: search.get('groq') ? await idsFromGroq(cms, user, search, perspective) : undefined, unpublished: search.has('unpublished'), perspective })
     return { ...result, items: await summarize(cms, result.items, perspective) }
   }],
   /** Any GROQ query, drafts included. Only for editors: a query may read everything, and can be slow. */
   ['POST', 'groq', 'editor', async ({ request, cms, user }) => {
     const { query, params, perspective } = await body(request, z.object({ query: z.string().max(20_000), params: z.record(z.string(), z.unknown()).optional(), perspective: z.enum(['draft', 'published']).optional() }))
-    return { result: (await timed([[queries, user.id]], () => cms.groq(query, params, { perspective, maxMs: GROQ_MS }))) ?? null }
+    return { result: (await groqFor(cms, user, query, params, { perspective })) ?? null }
   }],
   /** The assistant. The browser sends the whole conversation, as nothing of it is stored here. */
   ['POST', 'chat', 'editor', async ({ request, cms, user }) => {
