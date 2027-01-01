@@ -257,6 +257,22 @@ npx iku-cms content:apply content             # saves drafts; add --publish to p
 
 Scripts can do the same with `applyContent(cms, folder, { publish, replace, dryRun })` from `iku-cms/server`.
 
+## Checking the site
+
+One command says whether the site is right, and how to fix what is not. It is made for AI agents as well: run it after every change.
+
+```sh
+npx iku-cms check                               # starts the site itself, and stops it afterwards
+npx iku-cms check --url http://localhost:3000   # uses a site that is running
+npx iku-cms check --skip-pages                  # without the pages: takes a second
+```
+
+- **What it checks:** settings, database, storage and content; the files that Iku needs; queries, `iku-types.ts` and TypeScript; whether every published document has an address of its own, and links in the content lead somewhere. Then it opens the page of every published document, and tries the links and images on it.
+- **It only reads.** The database, the files and your code stay as they are. The site that it starts gets a temporary copy of the content, without accounts, and only `.next` changes. If `next dev` is already running in the project, it uses that one.
+- **Only the site itself** gets requests, and only `GET` and `HEAD`. A site that is not on this computer gets two at a time, with pauses. `--max 100` is how many pages it opens; what was skipped is in the output.
+- **It ends with 1** when there are errors, and with 0 when all is well or there are only warnings. `--json` gives output for programs.
+- **What it cannot see:** how pages look, what only goes wrong in the browser, links to other sites, and whether `next build` works.
+
 ## Version history
 
 **History** in the menu above a document (•••) shows its versions: who changed or published it, and when. Click a version to see it in the form, with the fields that differ from now, and restore it. Restoring changes the draft, so what is live stays until you publish.
@@ -403,6 +419,7 @@ Not carried over: version history, comments, scheduled releases, Sanity plugins,
 | Command | What it does |
 | --- | --- |
 | `doctor` | Checks settings, database, storage, broken references, and published content against the schema |
+| `check` | Everything that `doctor` does, and [project files, types, queries, routes and every public page](#checking-the-site) |
 | `types` | Makes [TypeScript types](#types) for content and queries, and reports mistakes in queries |
 | `user:create`, `export`, `import` | Accounts, and moving everything to another database |
 | `content:model`, `content:apply` | [Filling a site from a folder](#filling-a-site-from-a-folder) |
