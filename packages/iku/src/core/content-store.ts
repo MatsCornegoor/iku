@@ -10,7 +10,7 @@ import { type Change, historyStatements, listVersions, versionContent } from './
 import { indexColumn } from './migrate.js'
 import { SEARCH_VERSION, searchTexts } from './search.js'
 import { groupOf, isTranslated, type Translations } from './translations.js'
-import { assertMayChange, assertMayPublish, assertMayRemove, type CurrentUser, envelopeSchema, type Marker, type Schema, validateDocument } from './schema/index.js'
+import { assertMayChange, assertMayPublish, assertMayRemove, type CurrentUser, envelopeSchema, type Marker, type Schema, validateDocument, withoutPrivate } from './schema/index.js'
 
 export type Json = Record<string, any>
 export interface DocumentRecord {
@@ -520,7 +520,7 @@ export function createContentStore({ db, schema, indexedFields = [], translation
   }
 
   const toContent = (record: DocumentRecord, perspective: Perspective): ContentDocument => ({
-    ...(perspective === 'published' ? record.published! : record.draft),
+    ...withoutPrivate(schema.getDocument(record.type), perspective === 'published' ? record.published! : record.draft),
     _id: record.id, _type: record.type, _createdAt: iso(record.createdAt), // When a draft was last touched is nobody's business outside the studio.
     _updatedAt: iso(perspective === 'published' ? record.publishedAt ?? record.updatedAt : record.updatedAt), _publishedAt: record.publishedAt === null ? null : iso(record.publishedAt),
   })
@@ -534,6 +534,9 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     const perspective = options.perspective ?? 'published'
     const paths = (options.expand ?? []).map((path) => path.split('.'))
     if (limits && paths.some((path) => path.length > limits.depth)) throw badRequest(`A path in "expand" can have at most ${limits.depth} parts`)
+    // Otherwise the answers would tell what is in a field that is not in them.
+    const closed = new Set((options.type === undefined ? schema.documentTypes : [options.type].flat().map(schema.getDocument)).flatMap((t) => t?.fields.filter((f) => f.private).map((f) => f.name) ?? []))
+    for (const field of [...Object.keys(options.filter ?? {}), ...(options.order ?? []).map((o) => o.field)]) if (closed.has(field.split(/[.[]/)[0])) throw badRequest(`"${field}" is private, so a query cannot use it`)
     const { items, total } = await list(options)
     const documents = items.map((record) => toContent(record, perspective))
     const used = { references: 0, size: 0 }

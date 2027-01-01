@@ -1,5 +1,5 @@
 import { defineArrayMember, defineField, defineType, type NamedDefinition } from 'iku-cms'
-import { FileIcon, FileTextIcon, ImageIcon, LinkIcon, ListIcon, SettingsIcon, ShoppingBagIcon, SquarePenIcon, StarIcon, StoreIcon, TagIcon, UserIcon } from 'lucide-react'
+import { FileIcon, FileTextIcon, ImageIcon, LinkIcon, ListIcon, MailIcon, SettingsIcon, ShoppingBagIcon, SquarePenIcon, StarIcon, StoreIcon, TagIcon, UserIcon } from 'lucide-react'
 import { price } from '../site/price'
 import { CharacterCount } from './inputs/CharacterCount'
 
@@ -81,6 +81,15 @@ const page = defineType({
             defineField({ name: 'count', type: 'number', initialValue: 3, validation: (rule) => rule.required().integer().min(1).max(12) }),
           ],
           preview: { select: { title: 'heading', count: 'count' }, prepare: ({ title, count }) => ({ title, subtitle: `Latest ${count ?? 0} posts` }) },
+        }),
+        defineArrayMember({
+          name: 'contactForm', type: 'object', title: 'Form', icon: MailIcon,
+          fields: [
+            defineField({ name: 'heading', type: 'string' }),
+            defineField({ name: 'intro', type: 'text', rows: 3 }),
+            defineField({ name: 'form', type: 'reference', to: { type: 'form' }, validation: (rule) => rule.required() }),
+          ],
+          preview: { select: { title: 'heading', form: 'form.title' }, prepare: ({ title, form }) => ({ title: title || form, subtitle: 'Form' }) },
         }),
       ],
     }),

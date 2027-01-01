@@ -85,6 +85,12 @@ export type Page = {
     heading?: string
     count?: number
     _key: string
+  } | {
+    _type: "contactForm"
+    heading?: string
+    intro?: string
+    form?: Reference<"form">
+    _key: string
   })[]
   seo?: Seo
   language?: "en" | "nl"
@@ -178,6 +184,30 @@ export type Redirect = {
   permanent?: boolean
 }
 
+export type Form = {
+  _id: string
+  _type: "form"
+  _createdAt: string
+  _updatedAt: string
+  _publishedAt: string | null
+  _rev: string
+  title?: string
+  questions?: {
+    _type: "question"
+    label?: string
+    type?: "text" | "long" | "name" | "email" | "phone" | "choice" | "checkbox"
+    choices?: string[]
+    help?: string
+    required?: boolean
+    _key: string
+  }[]
+  button?: string
+  success?: string
+  keepDays?: number
+  language?: "en" | "nl"
+  translationGroup?: string
+}
+
 export type RichText = ({
   _type: "block"
   children: {
@@ -235,6 +265,7 @@ declare module 'iku-cms' {
     category: Category
     siteSettings: SiteSettings
     redirect: Redirect
+    form: Form
   }
   /** Results of queries, for `fetchContent(query)` and `client.fetch(query)`. */
   interface IkuQueries {}

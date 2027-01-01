@@ -61,6 +61,7 @@ defineType({
 - **Per field:** `validation`, `initialValue`, `hidden`, `readOnly`, `group`, `fieldset`, and `components` to replace or wrap its `input`, `field`, `item` or `preview`.
 - **Who may change what:** `readOnly: ({ currentUser }) => currentUser?.role !== 'admin'` keeps editors from changing a field, or a whole type. The API checks this too, also for the assistant and MCP. Publishing counts as changing: what an admin changed in such a field waits in the draft until an admin publishes it. With `hidden`, such a rule also keeps editors from changing the field.
 - **`hidden` does not keep anything secret.** It only leaves a field out of the form. Editors can read its value through the API, and once published **anyone can**, through the [public API](#the-public-api), unless the type has `publicApi: false`.
+- **`private: true`** keeps a field of a document away from the site: it is not in `fetchContent`, GROQ, the public API or search, and queries cannot filter on it. Editors and the assistant still see it.
 - **Validation** runs while typing and again on the server before publishing. Drafts may be incomplete.
 - **`indexedFields`** in the config adds a virtual column and index for fields you filter or sort on.
 - **`routes`** says where documents live on the site: `{ page: '', post: 'blog' }`.
@@ -232,30 +233,61 @@ if (!post) return notFound(`/blog/${slug}`) // the address of this page, decoded
 - **Moving back** needs `withIku`, or a host such as Vercel. It tells browsers to ask again each time, where they would otherwise remember a permanent redirect for good.
 - **Not noticed:** a page that was offline when its slug changed, and a change of `routes` in the config. Add those by hand.
 
+### Forms
+
+Editors build a form in the studio, and read what visitors send there. A new form is a working contact form.
+
+```ts
+import { forms } from 'iku-cms/plugins/forms'
+
+plugins: [forms()] // in iku.config.ts
+```
+
+Give a page or a section a reference to a form, `{ name: 'form', type: 'reference', to: { type: 'form' } }`, and show it:
+
+```tsx
+import { CmsForm } from 'iku-cms/plugins/forms/site'
+
+const { items: [page] } = await fetchContent({ type: 'page', filter: { slug }, limit: 1, expand: ['form'] }) // or form-> in GROQ
+<CmsForm form={page.form} className="grid gap-6" classNames={{ input: 'border rounded p-3', error: 'text-red-700', button: 'button' }} />
+```
+
+- **Looks:** it has no styles of its own. `classNames` takes `field`, `label`, `help`, `input`, `checkbox`, `error`, `button`, `problem` and `success`, and each question has a `data-type`. It also works without JavaScript; the answer is then a plain page.
+- **Kinds of answers:** short text, long text, name, email address, phone number, choice and checkbox.
+- **Messages** are under **Forms → Messages**, newest first, with a dot until someone opens them. They keep the questions as they were. Nobody can change them, and deleting one is final.
+- **Email:** with [Resend](#accounts-and-signing-in) set up, each message also goes to the addresses in the form, and your answer goes to the visitor. Those settings turn on sign-in codes too, unless you set `twoFactor: false`. When an email fails, the message is still there and says so.
+- **Privacy:** messages are not content. Queries, previews, the public API, the assistant and MCP cannot reach them, and they are not in the log. The addresses in a form are [`private`](#content-types). An `export` has the messages in it, and so do backups of your database.
+- **Deleting by itself:** a form can keep messages for a number of days. After that nobody sees them, and they are deleted when the next message arrives or someone opens the list.
+- **Languages:** add `form` to `translations.types` for a form per language. The texts for mistakes are in English; change them with `forms({ texts: { required: 'Vul dit in.' } })`, or a function that gets the language: `texts: (language) => (language === 'nl' ? { … } : {})`.
+
+**Against spam:** a hidden field that only programs fill in, and at least 2 seconds between opening the page and sending. One visitor can send 5 messages per 10 minutes, and a form takes 60 per hour. The whole site emails at most 20 messages per hour and 60 per day, counted per address; the rest are only in the studio. A request can have 50 kB. The limit per visitor needs `CLIENT_IP_HEADER`, except on Vercel: see [Accounts and signing in](#accounts-and-signing-in).
+
+**What this does not stop:** people who type spam, and programs written for your site. Those can leave out the hidden field and the time, just like a browser without JavaScript. Someone with many addresses can fill up the limit of a form, and then real visitors have to wait as well. Nothing checks whether an email address belongs to the sender.
+
 ### Making one
 
 `definePlugin` from `iku-cms` makes a plugin for `iku.config.ts`. Each part is optional, except the name:
 
 ```ts
-// plugins/forms/index.ts
+// plugins/votes/index.ts
 import { definePlugin } from 'iku-cms'
 
-export const forms = definePlugin(({ to }: { to: string }) => ({
-  name: 'forms',
-  types: [{ name: 'submission', type: 'document', publicApi: false, ai: false, fields: [{ name: 'message', type: 'text' }] }],
-  adjust: { page: (type) => ({ ...type, fields: [...type.fields, { name: 'showForm', type: 'boolean' }] }) },
-  server: async () => (typeof window === 'undefined' ? (await import('./server')).server(to) : {}),
+export const votes = definePlugin(({ max }: { max: number }) => ({
+  name: 'votes',
+  types: [{ name: 'poll', type: 'document', fields: [{ name: 'question', type: 'string' }] }],
+  adjust: { page: (type) => ({ ...type, fields: [...type.fields, { name: 'poll', type: 'reference', to: { type: 'poll' } }] }) },
+  server: async () => (typeof window === 'undefined' ? (await import('./server')).server(max) : {}),
   studio: () => (typeof window === 'undefined' ? {} : import('./studio')),
 }))
 
-// plugins/forms/server.ts
+// plugins/votes/server.ts
 import type { PluginServer } from 'iku-cms'
 
-export const server = (to: string): PluginServer => ({
-  events: { beforePublish: ({ type, document }) => { if (type === 'page' && document.showForm && !to) return 'Set an address for the form first' } },
-  routes: [{ method: 'POST', path: 'send', access: 'public', handler: async ({ request, content }) => {
-    const { message } = await request.json()
-    await content.save(crypto.randomUUID(), { _type: 'submission', message: String(message) }, null)
+export const server = (max: number): PluginServer => ({
+  events: { beforePublish: ({ type, document }) => { if (type === 'poll' && !document.question?.endsWith('?')) return 'End with a question mark' } },
+  routes: [{ method: 'POST', path: 'vote/*', access: 'public', handler: async ({ request, params: [poll], visitor = 'all', store }) => {
+    if (!await store.within(visitor, max, 60_000)) return new Response('Try again in a minute', { status: 429 })
+    await store.add({ poll, yes: (await request.json()).yes === true })
   } }],
 })
 ```
@@ -266,6 +298,7 @@ export const server = (to: string): PluginServer => ({
 | `adjust` | Changes a type that exists, such as a field more. |
 | `server`: `events` | `beforePublish` can return a text, which stops it and is shown to the editor. `afterPublish` runs when it is online; an error there is only logged. `notFound` can send visitors elsewhere. The first two run for the studio, the command line and imports alike. |
 | `server`: `routes` | At `/api/cms/plugins/<name>/<path>`. `access` is `public`, `editor` or `admin`. Public ones take 10 kB, unless `maxBytes` says otherwise. Call `clearCache()` after changing something public. |
+| `store`, `sendMail` | Events and routes get these too. `store` is for what is not content, such as votes or messages: only the plugin can read it. It can also count, for a limit. `sendMail` is `null` without Resend. |
 | `studio` | The default export of that file: everything in [the table above](#your-own-plugins), made with `definePlugin` from `iku-cms/studio` and called, as in `studio.tsx`. |
 
 - **Two files, two conditions.** The server, your pages and the studio all read `iku.config.ts`. With `typeof window`, written just like this, Next.js leaves the screens out of your pages and the server code out of the browser.
@@ -278,7 +311,7 @@ The first screen of the studio, **Assistant**, is a chat with [Claude](https://c
 
 - **It only makes drafts.** To publish, it shows a button that an editor presses. It cannot delete anything or manage users.
 - **Files:** editors can drop photos, folders and zips on the chat. They go to the media library, and Claude gets a small version of the first 24 pictures.
-- **Keep personal data away from it** with `ai: false` on a document type, for example for form submissions. The assistant then cannot find, read or change those documents, also not through a reference. One exception: a `preview` that shows a field of such a document still shows it.
+- **Keep personal data away from it** with `ai: false` on a document type, for example for customers. The assistant then cannot find, read or change those documents, also not through a reference. One exception: a `preview` that shows a field of such a document still shows it.
 - **Earlier versions stay.** Each of its changes starts a new version in the history. With `history: false` it can make documents, but not change them.
 - **What leaves your site:** the conversation, a description of your content types, the page that is open next to it, and the documents it reads to answer, drafts included, go to Anthropic. Editors decide what they ask, so do not connect it if drafts may not leave your own servers.
 - **Costs** go to the Anthropic account of the key. Every editor can use the chat and there is no limit in Iku, so set a spending limit there. The log has the number of tokens of each answer.
@@ -494,7 +527,7 @@ Filter operators: `eq ne gt gte lt lte in contains match defined`.
 
 `expand` puts referenced documents in place of references. Here, a path can have 6 parts, such as `sections.button.page`, and one answer can follow 5,000 references and add 5 million characters. Asking for more gives a `400`. `fetchContent` has no such limits, so do not pass it an `expand` from the address of a page.
 
-Every document type is readable here once published, with all its fields, `hidden` ones too; set `publicApi: false` on a type to keep it out. **Do this for anything personal, such as form submissions.** Documents with a dot in their id are never public: not here, and not through `fetchContent`, unless you pass `publicOnly: false` to its JSON form.
+Every document type is readable here once published, with all its fields, `hidden` ones too; set `publicApi: false` on a type to keep it out. **Do this for anything personal, such as customers.** Messages from [forms](#forms) are never in it. Documents with a dot in their id are never public: not here, and not through `fetchContent`, unless you pass `publicOnly: false` to its JSON form.
 
 ## Moving from Sanity
 
@@ -565,7 +598,7 @@ MEDIA_DIR=./data/media
 SITE_URL=
 # Header with the visitor's address, for example x-forwarded-for. See "Accounts and signing in".
 CLIENT_IP_HEADER=
-# With both of these, everyone needs a code from an email to sign in. The sender's domain must be verified at Resend.
+# With both of these, everyone needs a code from an email to sign in, and forms can send email. The sender's domain must be verified at Resend.
 RESEND_API_KEY=
 EMAIL_FROM="My site <studio@example.com>"
 # Connects the assistant in the studio to Claude. Make a key at https://platform.claude.com/settings/keys
@@ -604,7 +637,7 @@ export default withIku({ /* your Next.js config */ })
 2. **Transfer:** invite the client to both accounts, make them owner, and attach their billing. Nothing changes in the app.
 3. **Leaving the cloud:** run `npx iku-cms export my-export --with-media`, point `LIBSQL_URL` at the new empty database, run `npx iku-cms import my-export`, copy the files to the new storage, and run `npx iku-cms media:rebase`. Import before the app first starts, since the app creates its own tables.
 
-An export contains password hashes. Keep it private.
+An export contains password hashes, and messages from forms. Keep it private.
 
 ## Licence
 

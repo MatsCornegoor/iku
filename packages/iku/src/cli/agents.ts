@@ -97,7 +97,9 @@ ${pick({
   init: `**A second language:** add \`translations: { languages: [{ id: 'en', title: 'English' }, { id: 'nl', title: 'Nederlands' }], types: ['page'] }\` to \`defineConfig\`. Each translation is a document of its own: \`content:model\` explains how to write one. The first language has no prefix in \`pathFor\`, others get \`/nl/…\`: make pages for those addresses, and give \`language\` to every \`fetchContent\`. \`fetchTranslations(document)\` in \`${src}iku.ts\` helps to make a language menu.`,
 })}
 
-**Forms:** Iku has none. Use a \`mailto:\` or \`tel:\` link, and ask which service to use if a form is needed.
+**Forms:** ${kind === 'store' ? 'the section \`contactForm\` shows one. To make another,' : 'add \`plugins: [forms()]\` to \`defineConfig\`, with \`forms\` from \`iku-cms/plugins/forms\`. Give a page or section a \`reference\` to the type \`form\`, add its path, such as \`sections.form\`, to \`expand\`, and show it with \`<CmsForm form={section.form} />\` from \`iku-cms/plugins/forms/site\`. Style it with \`className\` and \`classNames\`. Then'} write a document of type \`form\`, with a label and a type for each question. Ask who gets the emails (\`recipients\`), and do not invent an address. Messages are in the studio, and never in the content.
+
+**Old addresses:** ${kind === 'store' ? '\`redirects()\` is on, and' : 'the plugin \`redirects()\` from \`iku-cms/plugins/redirects\`'} sends visitors on when a page moves. A page that finds nothing ends with \`return notFound(path)\`, from \`createIku\` in \`${src}iku.ts\`.
 
 ## Good to know
 
@@ -113,6 +115,6 @@ ${pick({
 
 ## More
 
-The manual is \`node_modules/iku-cms/README.md\`. Look up its sections "Content types", "Translations", "The studio", "Images", "Previewing drafts", "Reading content", "Settings" and "Deploying" when you need them.
+The manual is \`node_modules/iku-cms/README.md\`. Look up its sections "Content types", "Translations", "The studio", "Images", "Plugins", "Previewing drafts", "Reading content", "Settings" and "Deploying" when you need them.
 `
 }

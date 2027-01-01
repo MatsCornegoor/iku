@@ -35,7 +35,7 @@ export async function createCms(config: ResolvedConfig, options: { env?: Env; db
     }
     const storage = createStorage(env)
     log.info('cms.ready', { ms: Math.round(performance.now() - start), database: env.LIBSQL_URL.split(':')[0], storage: storage.name })
-    const { content, plugins } = openContent(db, config)
+    const { content, plugins } = openContent(db, config, sendMail)
     const indexed = await content.refreshSearch()
     if (indexed) log.info('search.refreshed', { documents: indexed })
     const media = createMediaStore({ db, storage })

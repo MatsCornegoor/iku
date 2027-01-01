@@ -114,6 +114,17 @@ export const DDL = [
     used_at    INTEGER
   )`,
   `CREATE INDEX IF NOT EXISTS idx_access_keys_user ON access_keys(user_id)`,
+  // What plugins keep that is not content, such as messages of visitors. Nothing that reads content can reach it.
+  `CREATE TABLE IF NOT EXISTS plugin_data (
+    plugin     TEXT NOT NULL,
+    id         TEXT NOT NULL,
+    value_json TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER,
+    PRIMARY KEY (plugin, id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_plugin_data_created ON plugin_data(plugin, created_at DESC)`,
+  // Also for the limits of plugins.
   `CREATE TABLE IF NOT EXISTS login_attempts (
     key      TEXT PRIMARY KEY,
     count    INTEGER NOT NULL,

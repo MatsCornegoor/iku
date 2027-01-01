@@ -3,6 +3,7 @@ import type { Row } from '@libsql/client'
 import { z } from 'zod'
 import { type Db, isConstraintError } from './db.js'
 import { AppError, badRequest, conflict, notFound } from './errors.js'
+import { countUp } from './limits.js'
 import type { SendMail } from './mailer.js'
 import type { CurrentUser } from './schema/rule.js'
 
@@ -70,14 +71,9 @@ export interface Challenge { challenge: string }
 let decoy: Promise<string> | undefined
 
 export function createAuth(db: Db, { twoFactor = false, sendMail = null, title = 'the studio' }: { /** Everyone also enters a code from an email. */ twoFactor?: boolean; sendMail?: SendMail | null; title?: string } = {}) {
-  /** Counts an attempt and throws once the limit is passed. In the database, so it holds across instances. */
+  /** Counts an attempt and throws once the limit is passed. */
   async function countAttempt(key: string, max = MAX_ATTEMPTS) {
-    const now = Date.now()
-    const [, { rows }] = await db.batch([
-      { sql: 'DELETE FROM login_attempts WHERE reset_at < ?', args: [now] },
-      { sql: 'INSERT INTO login_attempts (key, count, reset_at) VALUES (?, 1, ?) ON CONFLICT (key) DO UPDATE SET count = count + 1 RETURNING count', args: [key, now + WINDOW_MS] },
-    ])
-    if (Number(rows[0].count) > max) throw new AppError(429, 'rate_limited', 'Too many attempts. Try again in 15 minutes.')
+    if (await countUp(db, key, WINDOW_MS) > max) throw new AppError(429, 'rate_limited', 'Too many attempts. Try again in 15 minutes.')
   }
 
   /** Every statement that could remove the last admin carries this condition. */

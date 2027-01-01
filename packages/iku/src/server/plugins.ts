@@ -4,24 +4,27 @@ import { type ContentStore, createContentStore, type PublishEvents } from '../co
 import type { Db } from '../core/db.js'
 import { AppError, notFound } from '../core/errors.js'
 import { log } from '../core/log.js'
-import { type Forward, loadPart, type Plugin, type PluginEvents, type PluginRoute, type PluginServer } from '../core/plugins.js'
+import type { SendMail } from '../core/mailer.js'
+import { createPluginStore } from '../core/plugin-store.js'
+import { type Forward, loadPart, type Plugin, type PluginContext, type PluginEvents, type PluginRoute, type PluginServer } from '../core/plugins.js'
 
 export interface PluginRunner extends PublishEvents {
   notFound: (path: string) => Promise<Forward | null>
+  context: (name: string) => PluginContext
   routes: (name: string) => Promise<PluginRoute[]>
   /** Names the plugin in the log and in the answer. What went wrong is only in the log. */
   attempt: <T>(name: string, doing: string, run: () => T | Promise<T>, /** An error that is meant to be seen stays as it is. */ known?: boolean) => Promise<T>
 }
 
 /** The documents of a site, with the events of its plugins. */
-export function openContent(db: Db, config: ResolvedConfig): { content: ContentStore; plugins: PluginRunner } {
+export function openContent(db: Db, config: ResolvedConfig, sendMail: SendMail | null = null): { content: ContentStore; plugins: PluginRunner } {
   const { schema, indexedFields, translations, history } = config
-  const plugins = createRunner(config, () => content)
+  const plugins = createRunner(config, (name) => ({ config, content, store: createPluginStore(db, name), sendMail }))
   const content: ContentStore = createContentStore({ db, schema, indexedFields, translations, history, events: config.plugins.some((p) => p.server) ? plugins : undefined })
   return { content, plugins }
 }
 
-function createRunner(config: ResolvedConfig, getContent: () => ContentStore): PluginRunner {
+function createRunner(config: ResolvedConfig, context: PluginRunner['context']): PluginRunner {
   const parts = new Map<string, Promise<PluginServer>>()
   const attempt: PluginRunner['attempt'] = async (name, doing, run, known) => {
     try { return await run() } catch (error) {
@@ -42,13 +45,13 @@ function createRunner(config: ResolvedConfig, getContent: () => ContentStore): P
     for (const plugin of config.plugins) {
       try {
         const run = (await serverOf(plugin)).events?.[event] as ((event: object) => unknown) | undefined
-        const answer = run && await attempt(plugin.name, event, () => run({ ...details, config, content: getContent() }))
+        const answer = run && await attempt(plugin.name, event, () => run({ ...details, ...context(plugin.name) }))
         if (answer) return answer
       } catch (error) { if (failed) failed(error, plugin.name); else throw error }
     }
   }
   return {
-    attempt,
+    attempt, context,
     before: async (details) => (await ask('beforePublish', details)) as string | undefined,
     after: async (details) => {
       await ask('afterPublish', details, (error, plugin) => log.error('plugin.after_publish_failed', { plugin, document: details.id, error }))

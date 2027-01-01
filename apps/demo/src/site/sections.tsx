@@ -1,9 +1,10 @@
 import { type ContentResult, editable } from 'iku-cms'
 import { CmsImage } from 'iku-cms/next'
+import { CmsForm } from 'iku-cms/plugins/forms/site'
 import { CallToAction, PostList, RichText } from './content'
 import { FeaturedProducts, ProductList } from './shop'
 
-type Page = ContentResult<'page', 'sections.button.page' | 'sections.products'>
+type Page = ContentResult<'page', 'sections.button.page' | 'sections.products' | 'sections.form'>
 
 /** The heading above a list. At the top of a page it is the title of that page. */
 function Heading({ section, edit, first }: { section: { heading?: string }; edit: object; first: boolean }) {
@@ -45,6 +46,15 @@ export function Sections({ page }: { page: Page }) {
           )
           case 'productList': return <section key={section._key} {...edit()}><Heading section={section} edit={edit('heading')} first={!i} /><ProductList language={page.language} /></section>
           case 'latestPosts': return <section key={section._key} {...edit()}><Heading section={section} edit={edit('heading')} first={!i} /><PostList count={section.count} language={page.language} /></section>
+          case 'contactForm': return (
+            <section key={section._key} className="grid items-start gap-x-16 gap-y-2 lg:grid-cols-2" {...edit()}>
+              <div>
+                <Heading section={section} edit={edit('heading')} first={!i} />
+                {section.intro && <p className="mb-8 max-w-md whitespace-pre-line text-pretty text-lg text-muted" {...edit('intro')}>{section.intro}</p>}
+              </div>
+              <CmsForm form={section.form} className="form" classNames={{ button: 'button', success: 'form-success' }} />
+            </section>
+          )
           default: return null
         }
       })}
