@@ -66,8 +66,8 @@ const assetDocument = ({ id, url, mimeType, size, meta, createdAt }: Asset): Jso
   }
 }
 
-/** For queries from outside, in characters. Parsing and finding documents still happens on the main thread, so that has to stay small. */
-const MAX_QUERY = 20_000
+/** For queries from outside, in characters. Parsing and finding documents still happens on the main thread, so that has to stay small: twice as long a query can take five times as long to parse. */
+const MAX_QUERY = 10_000
 const MAX_PARAMS = 200_000
 /** How many times a query can have `*`. Each one becomes a part of the SQL. */
 const MAX_SCOPES = 50
