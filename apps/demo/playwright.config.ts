@@ -15,12 +15,14 @@ const external = process.env.E2E_BASE_URL
 const claude = `http://localhost:${port + 300}`
 // The second server runs in developer mode and asks for sign-in codes, on a port 100 higher.
 const outbox = `http://localhost:${port + 200}`
+// Empty counts as not set, and wins from an .env file: tests may never reach live storage or send real email.
+const OFF = Object.fromEntries(['LIBSQL_AUTH_TOKEN', 'S3_ENDPOINT', 'S3_PUBLIC_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_PUBLIC_URL', 'SITE_URL', 'RESEND_API_KEY', 'EMAIL_FROM', 'ANTHROPIC_API_KEY'].map((name) => [name, '']))
 const server = (port: number, data: string, env: Record<string, string> = {}) => ({
   command: `rm -rf "${data}" && mkdir -p "${data}" && cp -R .next/standalone "${data}/app" && pnpm -s run seed && pnpm -s run cms user:create --email admin@example.com --name Ada && node "${data}/app/apps/demo/server.js"`,
   url: `http://localhost:${port}/api/cms/health`,
   reuseExistingServer: false,
   stdout: 'ignore' as const,
-  env: { PORT: String(port), LIBSQL_URL: `file:${data}/cms.db`, MEDIA_DIR: `${data}/media`, USER_PASSWORD: 'correct-horse', LOG_LEVEL: 'warn', ...env },
+  env: { ...OFF, PORT: String(port), LIBSQL_URL: `file:${data}/cms.db`, MEDIA_DIR: `${data}/media`, USER_PASSWORD: 'correct-horse', LOG_LEVEL: 'warn', ...env },
 })
 
 export default defineConfig({

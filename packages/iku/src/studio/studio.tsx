@@ -15,7 +15,7 @@ import { defaults } from './defaults.js'
 import { OPEN, OpenPreview } from './open-preview.js'
 import { Settings, SETTINGS, useScheme } from './settings.js'
 import { SummaryRow } from './summary-row.js'
-import { Avatar, Button, Dialog, Icon, IconButton, type IconType, Loading, Menu, ToastProvider, Tooltip, Select, StatusDot } from './ui.js'
+import { Avatar, Dialog, Icon, IconButton, type IconType, Loading, Menu, ToastProvider, Tooltip, Select, StatusDot } from './ui.js'
 import { useApi, useDebounced } from './use-data.js'
 import { assistantTool, dashboardTool } from './workspace.js'
 

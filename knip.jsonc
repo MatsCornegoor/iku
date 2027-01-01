@@ -1,0 +1,24 @@
+{
+  // Finds files, exports and dependencies that nothing uses. What package.json exports counts as used, such as all of src/ui.
+  "$schema": "./node_modules/knip/schema-jsonc.json",
+  // Exported, and only used in the same file: harmless.
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    "packages/iku": {
+      // The command, which bin starts from dist, and the worker, which is started by its path.
+      "entry": ["src/cli/index.ts", "src/core/groq-worker.js", "src/studio/*.css"],
+      "project": ["{src,scripts,tests}/**"],
+      "paths": { "@/*": ["./src/*"] },
+      // Both only in build.mjs, as the name of a command and in the CSS it writes.
+      "ignoreDependencies": ["@tailwindcss/cli", "@fontsource-variable/inter"]
+    },
+    "packages/create-iku-cms": {
+      "entry": ["{scripts,tests}/*.mjs"],
+      "project": ["{bin,scripts,tests}/**"]
+    },
+    "apps/*": {
+      // Types that are made for every site, used or not.
+      "entry": ["src/iku-types.ts", "scripts/*.{ts,mjs}", "tests/e2e/*.{ts,mjs}"]
+    }
+  }
+}
