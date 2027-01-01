@@ -823,6 +823,32 @@ test('shows problems of the chat, and keeps pictures and unsafe links out of ans
   await expect(log.locator('a')).toHaveAttribute('href', 'https://example.com/')
 })
 
+test('says so when signing out does not work, and keeps the conversation until it does', async ({ page }) => {
+  await login(page)
+  await ask(page, 'Hi')
+  const log = page.getByRole('log')
+  await expect(log).toContainText('Hello!')
+  const signOut = async () => {
+    await page.getByRole('button', { name: 'User menu' }).click()
+    await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  }
+  // The browser reports the lost connection in the console too.
+  page.removeAllListeners('console')
+  await page.route('**/api/cms/auth/logout', (route) => route.abort('internetdisconnected'))
+  await signOut()
+  await expect(page.getByText('Cannot reach the server. Check your connection.')).toBeVisible()
+  await expect(page).toHaveURL(/\/admin$/)
+  await page.reload()
+  await expect(log).toContainText('Hello!')
+
+  await page.unroute('**/api/cms/auth/logout')
+  await signOut()
+  await expect(page).toHaveURL(/\/admin\/login$/)
+  await login(page)
+  await expect(page.getByRole('heading', { name: /what shall we work on/ })).toBeVisible()
+  await expect(log).toHaveCount(0)
+})
+
 test('talks about the website next to the chat', async ({ page }) => {
   await login(page)
   await create(page, 'post-beside', examplePost('Beside the chat', 'beside'))

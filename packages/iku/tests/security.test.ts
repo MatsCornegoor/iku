@@ -13,7 +13,7 @@ import { withIku } from '@/next/config'
 import { createHandlers } from '@/next/handlers'
 import { SESSION_COOKIE } from '@/next/http'
 import { createBudget } from '@/server/budget'
-import { assistantTools } from '@/server/assistant'
+import { assistantTools } from '@/server/tools'
 import { type Cms, createCms } from '@/server/cms'
 import { tempDir, testDb } from './helpers'
 

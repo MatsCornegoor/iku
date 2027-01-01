@@ -15,7 +15,7 @@ import { defaults } from './defaults.js'
 import { OPEN, OpenPreview } from './open-preview.js'
 import { Settings, SETTINGS, useScheme } from './settings.js'
 import { SummaryRow } from './summary-row.js'
-import { Avatar, Dialog, Icon, IconButton, type IconType, Loading, Menu, ToastProvider, Tooltip, Select, StatusDot } from './ui.js'
+import { Avatar, Dialog, Icon, IconButton, type IconType, Loading, Menu, ToastProvider, Tooltip, Select, StatusDot, useToast } from './ui.js'
 import { useApi, useDebounced } from './use-data.js'
 import { assistantTool, dashboardTool } from './workspace.js'
 
@@ -228,6 +228,13 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
 /** An avatar, or a line in the sidebar. */
 function UserMenu({ row: size }: { row?: 'wide' | 'narrow' }) {
   const { currentUser: user } = useStudio()
+  const toast = useToast()
+  const signOut = async () => {
+    try { await api('/auth/logout', { method: 'POST' }) } catch (error) { toast((error as Error).message, 'danger'); return }
+    // Not before: someone who is still signed in goes on with the conversation.
+    forgetChat(user.id)
+    window.location.assign(`${BASE}/login`)
+  }
   return (
     <Menu
       side={size ? 'top-start' : 'bottom-end'}
@@ -246,7 +253,7 @@ function UserMenu({ row: size }: { row?: 'wide' | 'narrow' }) {
         { label: 'Settings', icon: SettingsIcon, onSelect: () => navigate(toolHref(SETTINGS)) },
         { label: 'View site', icon: ExternalLinkIcon, onSelect: () => void window.open('/') },
         'divider',
-        { label: 'Sign out', icon: LogOutIcon, onSelect: async () => { forgetChat(user.id); await api('/auth/logout', { method: 'POST' }); window.location.assign(`${BASE}/login`) } },
+        { label: 'Sign out', icon: LogOutIcon, onSelect: signOut },
       ]}
     />
   )
