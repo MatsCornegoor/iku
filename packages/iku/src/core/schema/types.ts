@@ -90,7 +90,11 @@ export interface ReferenceDefinition extends BaseDefinition { type: 'reference';
   filter?: Filter | string; filterParams?: Record<string, unknown>
 } }
 export interface ObjectDefinition extends BaseDefinition, FieldsShape { type: 'object'; options?: { collapsible?: boolean; collapsed?: boolean; columns?: 1 | 2 } }
-export interface ArrayDefinition extends BaseDefinition { type: 'array'; of: ArrayMember[]; options?: { list?: ListOption[]; layout?: 'list' | 'tags' | 'grid'; sortable?: boolean } }
+export interface ArrayDefinition extends BaseDefinition { type: 'array'; of: ArrayMember[]; options?: {
+  list?: ListOption[]
+  /** `grid` is accepted for Sanity schemas, but shows rows like `list`. */
+  layout?: 'list' | 'tags' | 'grid'; sortable?: boolean
+} }
 export interface BlockDefinition extends BaseDefinition {
   type: 'block'
   styles?: { title: string; value: string }[]
