@@ -434,6 +434,16 @@ test('lists validation errors and jumps to the field', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Edit Hero' }).getByLabel('Heading (required)')).toBeFocused()
 })
 
+test('opens menus right after loading, before anything else happened', async ({ page }) => {
+  await login(page)
+  for (const [button, item] of [['User menu', 'Settings'], [/^Perspective/, 'Published']] as const) {
+    await page.goto('/admin/structure')
+    await page.getByRole('button', { name: button }).click()
+    // In the studio itself, because its colours only apply there.
+    await expect(page.locator('.studio').getByRole('menuitem', { name: item })).toBeVisible()
+  }
+})
+
 test('switches between drafts and published content', async ({ page }) => {
   await login(page)
   await create(page, 'category-news', { _type: 'category', title: 'News' })

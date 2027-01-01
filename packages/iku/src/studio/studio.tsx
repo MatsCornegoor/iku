@@ -43,7 +43,7 @@ function createStudioWithPlugins(cms: ResolvedConfig, config: StudioConfig) {
     const [complete, setComplete] = useState<StudioConfig>()
     const [scheme] = useScheme()
     useEffect(() => { (loading ??= load()).then(setComplete, (error) => setComplete(() => { throw error })) }, [])
-    return complete ? <StudioRoot cms={cms} config={complete} user={user} dev={dev} assistant={assistant} /> : <div className="studio min-h-dvh" data-scheme={scheme}><Loading /></div>
+    return complete ? <StudioRoot cms={cms} config={complete} user={user} dev={dev} assistant={assistant} /> : <div className="studio min-h-dvh" data-scheme={scheme}>{/* Only when it takes a while. */}<div className="animate-in fade-in-0 fill-mode-both delay-500"><Loading /></div></div>
   }
 }
 
