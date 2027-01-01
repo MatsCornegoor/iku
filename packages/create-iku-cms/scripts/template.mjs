@@ -50,7 +50,7 @@ writeFileSync(join(template, 'pnpm-workspace.yaml'), `allowBuilds:
   "@parcel/watcher": false
   esbuild: false
 `)
-writeFileSync(join(template, 'README.md'), `# Iku Journal
+writeFileSync(join(template, 'README.md'), `# Iku Store
 
 A Next.js website with [Iku](https://www.npmjs.com/package/iku-cms).
 
@@ -65,7 +65,8 @@ npm run build && npm start                           # as visitors see it
 | \`src/schemas\` | The content types |
 | \`src/iku.config.ts\` | Languages, addresses and the name in the studio |
 | \`src/studio.tsx\`, \`src/plugins\` | How the studio looks and works |
-| \`src/site/content.tsx\`, \`src/app/(site)\` | How the content looks on the site |
+| \`src/site\`, \`src/app/(site)\` | How the content looks on the site |
+| \`src/site/shop.tsx\`, \`cart.tsx\`, \`filter.tsx\`, \`price.ts\` | The example shop. It has a cart, but no checkout |
 | \`src/app/globals.css\` | Colours |
 | \`.env.example\` | Settings: copy it to \`.env\` to connect Turso, file storage, email or Claude |
 
