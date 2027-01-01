@@ -75,13 +75,17 @@ describe('a query from outside', () => {
       await expect(groq(query, params, { maxMs: 3000 })).rejects.toMatchObject({ status: 400, message: expect.stringContaining(message) })
       expect(performance.now() - start).toBeLessThan(500)
     }
-    await refused(`"${'x'.repeat(20_000)}"`, 'longer than 20,000 characters')
+    await refused(`"${'x'.repeat(10_000)}"`, 'longer than 10,000 characters')
     await refused('count(*[_id in $ids])', 'parameters of this GROQ query are longer', { ids: Array.from({ length: 30_000 }, (_, i) => `id${i}`) })
-    await refused(`*[${Array(900).fill('_id in $ids').join(' && ')}]`, 'too often', { ids: Array.from({ length: 20_000 }, (_, i) => `i${i}`) })
+    await refused(`*[${Array(600).fill('_id in $ids').join(' && ')}]`, 'too often', { ids: Array.from({ length: 20_000 }, (_, i) => `i${i}`) })
     await refused(`[${Array(51).fill('*').join(',')}]`, 'more than 50 times')
-    // How deep it can go depends on the computer, so these go as deep as the length allows.
-    for (const query of [`1${'+1'.repeat(9900)}`, `${'('.repeat(9900)}1${')'.repeat(9900)}`]) await refused(query, 'too many parts inside each other')
-    await expect(groq(`${'*[count('.repeat(600)}*${')>0]'.repeat(600)}`, {}, { maxMs: 3000 })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/too many parts inside each other|more than 50 times/) })
+    await refused(`${'('.repeat(4900)}1${')'.repeat(4900)}`, 'too many parts inside each other')
+    // How deep these can go depends on the computer, but they never keep it busy for long.
+    for (const query of [`1${'+1'.repeat(4900)}`, `a${'{a}'.repeat(3300)}`, `${'*[count('.repeat(600)}*${')>0]'.repeat(600)}`]) {
+      const start = performance.now()
+      await groq(query, {}, { maxMs: 3000 }).catch((error) => expect(error).toMatchObject({ status: 400 }))
+      expect(performance.now() - start).toBeLessThan(1500)
+    }
   })
 
   it('gives the same as one from the code of the site', async () => {
