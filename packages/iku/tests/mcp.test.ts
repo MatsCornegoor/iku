@@ -117,4 +117,21 @@ describe('MCP', () => {
     // Everything else still reads them.
     expect(await cms.groq('count(*[_type == "signup"])', {}, { perspective: 'draft' })).toBe(1)
   })
+  // Last, because nothing is left of the minute after it.
+  it('shares its time for GROQ with the studio', async () => {
+    const real = performance.now.bind(performance)
+    let later = 0
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => real() + later)
+    const groq = vi.spyOn(cms, 'groq').mockImplementationOnce(async () => { later = 20_000; return 1 })
+    const inStudio = () => request('POST', 'groq', { cookie: `${SESSION_COOKIE}=${session}` }, { query: '1' }).then((r) => r.status)
+    expect(await inStudio()).toBe(200)
+    expect(await call('query_content', { query: '1' })).toEqual({ error: 'Your queries take too much time. Try again in a minute.' })
+    expect(await inStudio()).toBe(429)
+    expect((await request('POST', 'batch', { cookie: `${SESSION_COOKIE}=${session}` }, [{ method: 'GET', path: '/documents?groq=true' }])).body[0].status).toBe(429)
+    // The rest still works.
+    expect(await call('find_documents', { search: 'One' })).toMatchObject({ total: 1 })
+    expect(groq).toHaveBeenCalledTimes(1)
+    clock.mockRestore()
+    groq.mockRestore()
+  })
 })

@@ -1,3 +1,4 @@
+import { Worker } from 'node:worker_threads'
 import { evaluate, parse } from 'groq-js'
 import type { Asset } from './media-store.js'
 import { type ContentStore, extractReferences, type Json } from './content-store.js'
@@ -28,14 +29,19 @@ function scopeOf(node: any, scope: Scope = {}): Scope {
     : field.name === 'current' && field.base.type === 'AccessAttribute' && field.base.name === 'slug' && !field.base.base ? 'slugs' as const : undefined
   const values = key && constants(value)
   // `_type == ["a"]` is never true, but loading a little too much is harmless.
-  return values ? { ...scope, [key]: scope[key]?.filter((v) => values.includes(v)) ?? values } : scope
+  if (!values) return scope
+  const allowed = new Set(values)
+  return { ...scope, [key]: scope[key]?.filter((v) => allowed.has(v)) ?? values }
 }
+
+/** The nodes inside a node. What a parameter holds is not part of the query, and can be long. */
+const inside = (node: object) => ((node as any).type === 'Value' ? [] : Object.values(node))
 
 /** All nodes that pass the test, at any depth. */
 function find(tree: unknown, test: (node: any) => boolean): any[] {
   if (Array.isArray(tree)) return tree.flatMap((n) => find(n, test))
   if (tree === null || typeof tree !== 'object') return []
-  return [...(test(tree) ? [tree] : []), ...Object.values(tree).flatMap((n) => find(n, test))]
+  return [...(test(tree) ? [tree] : []), ...inside(tree).flatMap((n) => find(n, test))]
 }
 
 /** Every `*` in the query, with what is known about the documents it needs. */
@@ -45,7 +51,7 @@ export function scopesOf(tree: unknown): Scope[] {
   const node = tree as any
   if (node.type === 'Everything') return [{}]
   if (node.type === 'Filter' && node.base.type === 'Everything') return [scopeOf(node.expr), ...scopesOf(node.expr)]
-  return Object.values(node).flatMap(scopesOf)
+  return inside(node).flatMap(scopesOf)
 }
 
 const ASSET_TYPES = ['sanity.imageAsset', 'sanity.fileAsset']
@@ -60,34 +66,68 @@ const assetDocument = ({ id, url, mimeType, size, meta, createdAt }: Asset): Jso
   }
 }
 
+/** For queries from outside, in characters. Parsing and finding documents still happens on the main thread, so that has to stay small. */
+const MAX_QUERY = 20_000
+const MAX_PARAMS = 200_000
+/** How many times a query can have `*`. Each one becomes a part of the SQL. */
+const MAX_SCOPES = 50
+/** Items of lists in parameters, counted every time the query uses them. */
+const MAX_ITEMS = 500_000
+/** In characters. A few thousand long documents fit in it. */
+const MAX_ANSWER = 20_000_000
+/** In MB, for the documents and everything a query makes of them. */
+const MAX_MEMORY = 512
+
+/**
+ * Runs a query where it can be stopped. One step of the evaluator can take forever or fill the
+ * memory, such as `match` with many wildcards or a list that doubles, so counting steps is not enough.
+ */
+function runApart<T>({ dataset, ...query }: { query: string; params: GroqParams; dataset: Json[]; maxSize: number }, maxMs: number, dereference: (ref: { _ref: string }) => Promise<unknown>): Promise<T> {
+  let worker: Worker | undefined, timer: NodeJS.Timeout
+  return new Promise<T>((resolve, reject) => {
+    // Never without limits instead: then one query could still stop the whole site.
+    const broken = (error: unknown) => {
+      log.error('groq.thread_failed', { error })
+      reject(new AppError(500, 'groq_failed', 'The server could not start this GROQ query. The reason is in its log'))
+    }
+    timer = setTimeout(() => reject(badRequest(`This GROQ query was stopped after ${maxMs / 1000} seconds. Filter on _type, and avoid a \`*[…]\` or a long list inside another`)), maxMs)
+    try {
+      // As text, because that is faster than copying objects.
+      worker = new Worker(new URL('./groq-worker.js', import.meta.url), { workerData: { ...query, documents: JSON.stringify(dataset) }, resourceLimits: { maxOldGenerationSizeMb: MAX_MEMORY } })
+    } catch (error) { return broken(error) }
+    worker.on('message', ({ id, text, error }) => {
+      if (id !== undefined) dereference({ _ref: id }).then((document) => worker!.postMessage({ id, document }), reject)
+      else if (text !== undefined) resolve(JSON.parse(text))
+      else reject(badRequest(`The GROQ query could not be run. ${error}`))
+    })
+    worker.on('error', (error: NodeJS.ErrnoException) => (error.code === 'ERR_WORKER_OUT_OF_MEMORY' ? reject(badRequest('This GROQ query was stopped because it uses too much memory. Filter on _type, and select fewer fields')) : broken(error)))
+  }).finally(() => { clearTimeout(timer); void worker?.terminate() })
+}
+
 /**
  * GROQ, Sanity's query language. SQL selects the documents each `*[…]` can match, by type, id and
  * slug; Sanity's own evaluator does the rest in memory. References are looked up when followed.
  */
-/** Stops a query that takes too long. The evaluator cannot be interrupted, but it walks through this list all the time. */
-function withDeadline(dataset: Json[], maxMs: number): Json[] {
-  const end = performance.now() + maxMs
-  return new Proxy(dataset, {
-    get(target, key, receiver) {
-      if (performance.now() > end) throw badRequest(`This GROQ query was stopped after ${maxMs / 1000} seconds. Filter on _type, and avoid a \`*[…]\` inside another`)
-      return Reflect.get(target, key, receiver)
-    },
-  })
-}
-
 export function createGroq({ content, assets }: { content: ContentStore; assets: (ids?: string[]) => Promise<Asset[]> }) {
-  return async function groq<T = any>(query: string, params: GroqParams = {}, { perspective = 'published' as Perspective, maxMs, publicOnly, without = [] }: { perspective?: Perspective; maxMs?: number; /** Leaves out ids with a dot. */ publicOnly?: boolean; /** Types that do not exist for this query, also when it follows a reference. */ without?: string[] } = {}): Promise<T> {
+  return async function groq<T = any>(query: string, params: GroqParams = {}, { perspective = 'published' as Perspective, maxMs, maxSize = MAX_ANSWER, publicOnly, without = [] }: { perspective?: Perspective; /** For queries from outside: limits the time, the memory and the answer. */ maxMs?: number; /** Only with `maxMs`. */ maxSize?: number; /** Leaves out ids with a dot. */ publicOnly?: boolean; /** Types that do not exist for this query, also when it follows a reference. */ without?: string[] } = {}): Promise<T> {
     const start = performance.now()
-    let tree
-    try { tree = parse(query, { params }) } catch (error) {
-      throw badRequest(`The GROQ query is not valid. ${(error as Error).message}`)
+    if (maxMs && query.length > MAX_QUERY) throw badRequest(`This GROQ query is longer than ${MAX_QUERY.toLocaleString('en')} characters. Use parameters for long values, or split it`)
+    if (maxMs && JSON.stringify(params).length > MAX_PARAMS) throw badRequest(`The parameters of this GROQ query are longer than ${MAX_PARAMS.toLocaleString('en')} characters. Ask for fewer at a time`)
+    let tree, scopes: Scope[], parameters: string[]
+    try {
+      tree = parse(query, { params })
+      parameters = find(tree, (n) => n.type === 'Parameter').map((n) => n.name as string)
+      if (maxMs && find(tree, (n) => n.type === 'Value' && Array.isArray(n.value)).reduce((sum, n) => sum + n.value.length, 0) > MAX_ITEMS) throw badRequest('This GROQ query uses long lists in its parameters too often. Use each of them once, or make them shorter')
+      scopes = scopesOf(tree)
+    } catch (error) {
+      if (error instanceof AppError) throw error
+      throw badRequest(`The GROQ query is not valid. ${error instanceof RangeError ? 'It has too many parts inside each other' : (error as Error).message}`)
     }
-    const parameters = find(tree, (n) => n.type === 'Parameter').map((n) => n.name as string)
     const missing = parameters.find((name) => !(name in params))
     if (missing) throw badRequest(`The GROQ query uses $${missing}, which was not given`)
+    if (maxMs && scopes.length > MAX_SCOPES) throw badRequest(`This GROQ query has \`*\` more than ${MAX_SCOPES} times. Split it`)
 
     const scan = async (wanted: Scope[]) => (await content.scan(wanted, perspective, publicOnly)).filter((d) => !without.includes(d._type))
-    const scopes = scopesOf(tree)
     const wantsAssets = scopes.some((s) => (s.types ? s.types.some((t) => ASSET_TYPES.includes(t)) : !s.ids && !s.slugs))
     const [documents, files] = await Promise.all([scan(scopes), wantsAssets ? assets() : []])
     let latest: Json[] = [...documents, ...files.map(assetDocument)]
@@ -114,7 +154,7 @@ export function createGroq({ content, assets }: { content: ContentStore; assets:
     // Copied, because `known` may grow while the query runs. Every `*` still applies its own filter.
     const dataset = [...known.values()].filter((d) => d !== null)
     try {
-      const result = await (await evaluate(tree, { dataset: maxMs ? withDeadline(dataset, maxMs) : dataset, params, dereference: dereference as any })).get()
+      const result = maxMs ? await runApart<T>({ query, params, dataset, maxSize }, maxMs, dereference) : await (await evaluate(tree, { dataset, params, dereference: dereference as any })).get()
       log.debug('groq', { ms: Math.round(performance.now() - start), documents: dataset.length })
       return result
     } catch (error) {

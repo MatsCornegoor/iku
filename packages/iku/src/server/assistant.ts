@@ -7,6 +7,7 @@ import { log } from '../core/log.js'
 import { isObject, pathToString, randomKey } from '../core/paths.js'
 import { type CurrentUser, evaluate, initialValueOf, isRequired, type SchemaType } from '../core/schema/index.js'
 import type { Cms } from './cms.js'
+import { groqFor } from './queries.js'
 import { summarize } from './summaries.js'
 
 /** Tools the browser runs, after the editor pressed a button. The server has no way to publish from a chat. */
@@ -16,7 +17,6 @@ const MAX_STEPS = 25
 const MAX_OUTPUT = 32_000
 /** In characters. More than this says little and costs a lot. */
 const MAX_RESULT = 120_000
-const GROQ_MS = 3000
 /** Models that take the settings below. Another model in `IKU_AI_MODEL` runs with its own defaults. */
 const MODERN = /^claude-(opus|sonnet)-5-[56]$|^claude-fable-5-[12]$/
 
@@ -165,7 +165,7 @@ export function assistantTools(cms: Cms, user: CurrentUser) {
     query_content: tool({
       description: 'Runs a GROQ query on all content, drafts included. For questions that find_documents cannot answer, such as counting, or finding posts without an image. Select only the fields you need.',
       inputSchema: z.object({ query: z.string().max(5000) }),
-      execute: run('query_content', async ({ query }) => ({ result: (await cms.groq(query, {}, { perspective: 'draft', maxMs: GROQ_MS, without })) ?? null })),
+      execute: run('query_content', async ({ query }) => ({ result: (await groqFor(cms, user, query, {}, { perspective: 'draft', maxSize: MAX_RESULT, without })) ?? null })),
     }),
     get_document: tool({
       description: 'Reads one document: its draft with all fields, and the rev that you need to change it.',
