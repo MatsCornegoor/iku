@@ -159,8 +159,9 @@ test('builds a page from sections with an uploaded image', async ({ page }) => {
   await expect(page.locator('main section').first()).toContainText('We are here')
   const image = page.getByRole('img', { name: 'The team' })
   await expect(image).toBeVisible()
-  expect(await image.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(10)
-  await expect(image).toHaveCSS('object-position', '55% 50%')
+  await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBeGreaterThan(0)
+  // The focal point that was moved in the studio.
+  await expect(image).toHaveAttribute('style', /left:[^;]* \* 0\.55,/)
 
   await page.goto('/admin/media')
   await page.getByRole('button', { name: /^Team Photo\.png/ }).click()

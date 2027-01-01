@@ -76,7 +76,7 @@ const documents: Example[] = [
   ['page-home', {
     _type: 'page', title: 'Home', slug: slug('home'),
     sections: [
-      { _type: 'hero', _key: randomKey(), heading: 'Small things that look back', intro: 'Mugs, hats and paper, all made of three layers and two eyes. This is the example shop of Iku: look around, but nothing is for sale.', image: { ...image('hero'), hotspot: { x: 0.37, y: 0.5 } }, button: { label: 'Visit the shop', target: 'page', page: ref('page-shop') } },
+      { _type: 'hero', _key: randomKey(), heading: 'Small things that look back', intro: 'Mugs, hats and paper, all made of three layers and two eyes. This is the example shop of Iku: look around, but nothing is for sale.', image: { ...image('hero'), hotspot: { x: 0.435, y: 0.5 } }, button: { label: 'Visit the shop', target: 'page', page: ref('page-shop') } },
       { _type: 'featuredProducts', _key: randomKey(), heading: 'Good company', products: keyed(['figure', 'mug', 'cap', 'notebook', 'stickers'].map((name) => ref(`product-${name}`))), button: { label: 'See everything', target: 'page', page: ref('page-shop') } },
       { _type: 'latestPosts', _key: randomKey(), heading: 'From the journal', count: 2 },
     ],

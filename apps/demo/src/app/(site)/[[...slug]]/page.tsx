@@ -24,12 +24,12 @@ const load = cache(async (address: string) => {
   const language = translated ? first : defaultLanguage
   const path = translated ? rest.join('/') : address
 
-  // Longest prefix first, so /blog/x is a post before it can be a page called "blog/x".
-  const routes = Object.entries(config.routes).sort((a, b) => b[1].length - a[1].length)
-  for (const [type, prefix] of routes) {
+  // Pages come last, so /blog/x is a post before it can be a page called "blog/x".
+  for (const type of ['product', 'post', 'page'] as const) {
+    const prefix = config.routes[type]
     if (prefix && !path.startsWith(`${prefix}/`)) continue
     const slug = (prefix ? path.slice(prefix.length + 1) : path) || 'home'
-    const { items } = await fetchContent({ type, filter: { slug, language }, limit: 1, expand: ['author', 'categories', 'sections.button.page', 'sections.products'] })
+    const { items } = await fetchContent({ type, filter: { slug, language }, limit: 1, expand: ['author', 'sections.button.page', 'sections.products'] })
     if (items[0]) return items[0]
   }
   return null
@@ -38,10 +38,11 @@ const pathOf = async ({ params }: Props) => ((await params).slug ?? []).map(deco
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const doc = await load(await pathOf(props))
-  const image = doc?.seo?.image?.asset?.url ?? doc?.cover?.asset?.url ?? doc?.images?.[0]?.asset?.url
   if (!doc) return {}
+  const own = doc._type === 'product' ? { image: doc.images?.[0], text: doc.summary } : doc._type === 'post' ? { image: doc.cover, text: doc.excerpt } : undefined
+  const image = doc.seo?.image?.asset?.url ?? own?.image?.asset?.url
   const versions = await fetchTranslations(doc)
-  return { alternates: { languages: Object.fromEntries(versions.map((v) => [v.language, v.path ?? undefined])) }, title: doc.seo?.title || doc.title, description: doc.seo?.description || doc.excerpt || doc.summary, openGraph: image ? { images: [image] } : undefined }
+  return { alternates: { languages: Object.fromEntries(versions.map((v) => [v.language, v.path ?? undefined])) }, title: doc.seo?.title || doc.title, description: doc.seo?.description || own?.text, openGraph: image ? { images: [image] } : undefined }
 }
 
 export default async function SitePage(props: Props) {

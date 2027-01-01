@@ -1,12 +1,12 @@
 'use client'
 import Link from 'next/link'
-import { type FormEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { type FormEvent, type ReactNode, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Mark } from './mark'
 import { price } from './price'
 
 /** A cart in the browser of the visitor. Nothing is sent anywhere: this shop has no checkout. */
 type Line = { id: string; choice: string; quantity: number }
-type Item = { id: string; title: string; price: number; soldOut: boolean; href: string; image?: string }
+type Item = { id: string; title: string; price: number; soldOut: boolean; href: string; image: ReactNode }
 
 const KEY = 'cart'
 const MOST = 99
@@ -59,7 +59,7 @@ export function Cart({ items }: { items: Item[] }) {
             <ul className="-mx-2 mt-6 flex-1 space-y-6 overflow-y-auto px-2 py-1">
               {rows.map(({ line, item }) => (
                 <li key={line.id + line.choice} className="flex gap-4">
-                  <Link href={item.href} onClick={() => dialog()?.close()} tabIndex={-1} aria-hidden className="size-24 shrink-0 overflow-hidden rounded-2xl bg-tint">{item.image && <img src={item.image} alt="" className="size-full object-cover" />}</Link>
+                  <Link href={item.href} onClick={() => dialog()?.close()} tabIndex={-1} aria-hidden className="relative size-24 shrink-0 overflow-hidden rounded-2xl bg-tint">{item.image}</Link>
                   <div className="flex min-w-0 flex-1 flex-col">
                     <div className="flex justify-between gap-3">
                       <Link href={item.href} onClick={() => dialog()?.close()} className="font-medium tracking-tight underline-offset-4 hover:underline">{item.title}</Link>

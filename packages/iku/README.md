@@ -12,10 +12,10 @@ A small CMS for Next.js, for portfolios and small sites. The studio runs inside 
 
 Needs Next.js 16 with the App Router, React 19 and Node.js 22 or newer.
 
-A new website, with pages, posts and example content:
+A new website, with example content. Choose `blank`, a small site to build on, or `store`, an example shop:
 
 ```sh
-npm create iku-cms@latest my-site
+npm create iku-cms@latest my-site -- --template blank
 ```
 
 pnpm, yarn and bun work too: start with `pnpm create iku-cms my-site`, and use `pnpm` where it says `npm` or `npx` below.

@@ -1,39 +1,35 @@
-// Makes the template from the demo, so there is only one example site to look after.
+// Makes the templates from the sites in `apps`, so there is one source for each.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../../..', import.meta.url))
-const demo = join(root, 'apps/demo')
-const template = fileURLToPath(new URL('../template', import.meta.url))
-const read = (file) => JSON.parse(readFileSync(join(root, file), 'utf8'))
+const output = fileURLToPath(new URL('../template', import.meta.url))
+const manifest = (path) => JSON.parse(readFileSync(join(root, path, 'package.json'), 'utf8'))
 
-rmSync(template, { recursive: true, force: true })
-mkdirSync(template)
-for (const path of ['src', 'scripts/seed.ts', 'scripts/images', 'postcss.config.mjs', 'tsconfig.json', '.env.example']) {
-  if (!existsSync(join(demo, path))) throw new Error(`The demo has no ${path} any more`)
-  cpSync(join(demo, path), join(template, path), { recursive: true, filter: (file) => !file.endsWith('.DS_Store') })
-}
+const README = `# My site
 
-const { dependencies, devDependencies: { '@playwright/test': _, fflate: __, ...devDependencies } } = read('apps/demo/package.json')
-writeFileSync(join(template, 'package.json'), `${JSON.stringify({
-  name: 'my-site', version: '0.0.0', private: true, type: 'module', engines: { node: '>=22' },
-  scripts: { dev: 'next dev', build: 'next build', start: 'next start', typecheck: 'next typegen && tsc', cms: 'iku-cms', seed: 'tsx scripts/seed.ts' },
-  dependencies: { ...dependencies, 'iku-cms': `^${read('packages/iku/package.json').version}` }, devDependencies,
-}, null, 2)}\n`)
-writeFileSync(join(template, 'next.config.ts'), `import type { NextConfig } from 'next'
-import { withIku } from 'iku-cms/config'
+A Next.js website with [Iku](https://www.npmjs.com/package/iku-cms).
 
-const nextConfig: NextConfig = {
-  poweredByHeader: false,
-  // Its button would cover the user menu of the studio. Errors still show.
-  devIndicators: false,
-}
+\`\`\`sh
+npm run dev                                          # the site on http://localhost:3000, the studio on /admin
+npm run cms -- user:create --email you@example.com   # another account; prints a password
+npm run typecheck                                    # after changing content types: updates src/iku-types.ts and checks the code
+npm run build && npm start                           # as visitors see it
+\`\`\`
+`
+const ROWS = `| \`src/iku-types.ts\` | Types of the content. Made by \`npm run typecheck\`: do not edit it |
+| \`.env.example\` | Settings: copy it to \`.env\` to connect Turso, file storage, email or Claude |
 
-export default withIku(nextConfig)
-`)
-// npm leaves a file called .gitignore out of a package.
-writeFileSync(join(template, '_gitignore'), `node_modules/
+The database and uploaded files are in \`data\`, which is not in git. Make backups of it.
+`
+
+// Files that are the same in every new project: what they are copied from, or a text. Add others here.
+const shared = {
+  'next.config.ts': { from: 'apps/blank/next.config.ts' },
+  '.env.example': { from: 'apps/demo/.env.example' },
+  // npm leaves a file called .gitignore out of a package.
+  _gitignore: `node_modules/
 .next/
 out/
 # The database and uploaded files
@@ -44,22 +40,34 @@ data/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
-`)
-// pnpm stops when a package wants to run a script that is not mentioned here. Neither needs it.
-writeFileSync(join(template, 'pnpm-workspace.yaml'), `allowBuilds:
+`,
+  // pnpm stops when a package wants to run a script that is not mentioned here. Neither needs it.
+  'pnpm-workspace.yaml': `allowBuilds:
   "@parcel/watcher": false
   esbuild: false
-`)
-writeFileSync(join(template, 'README.md'), `# Iku Store
+`,
+}
 
-A Next.js website with [Iku](https://www.npmjs.com/package/iku-cms).
-
-\`\`\`sh
-npm run dev                                          # the site on http://localhost:3000, the studio on /admin
-npm run cms -- user:create --email you@example.com   # another account; prints a password
-npm run build && npm start                           # as visitors see it
-\`\`\`
-
+// The name of the site is filled in where these say "My site" or "Iku Store".
+const templates = {
+  blank: {
+    app: 'apps/blank',
+    files: ['src', 'content', 'postcss.config.mjs', 'tsconfig.json'],
+    readme: `
+| Where | What |
+| --- | --- |
+| \`src/schemas.ts\` | The content types, with the sections of a page |
+| \`src/site/sections.tsx\` | How each section looks |
+| \`src/app/(site)\` | The header and footer, the pages and the 404 page |
+| \`src/app/globals.css\` | Colours, and the look of rich text |
+| \`src/iku.config.ts\`, \`src/studio.tsx\` | Addresses, languages, and how the studio works |
+| \`content\` | The first content. \`npm run seed\` puts it on the site, and \`npm run cms -- content:model\` explains how to write it |
+${ROWS}`,
+  },
+  store: {
+    app: 'apps/demo',
+    files: ['src', 'scripts/seed.ts', 'scripts/images', 'postcss.config.mjs', 'tsconfig.json'],
+    readme: `
 | Where | What |
 | --- | --- |
 | \`src/schemas\` | The content types |
@@ -68,7 +76,30 @@ npm run build && npm start                           # as visitors see it
 | \`src/site\`, \`src/app/(site)\` | How the content looks on the site |
 | \`src/site/shop.tsx\`, \`cart.tsx\`, \`filter.tsx\`, \`price.ts\` | The example shop. It has a cart, but no checkout |
 | \`src/app/globals.css\` | Colours |
-| \`.env.example\` | Settings: copy it to \`.env\` to connect Turso, file storage, email or Claude |
+| \`scripts/seed.ts\` | The example content. \`npm run seed\` adds it to an empty site |
+${ROWS}`,
+  },
+}
 
-The database and uploaded files are in \`data\`, which is not in git. Make backups of it.
-`)
+rmSync(output, { recursive: true, force: true })
+for (const [name, { app, files, readme }] of Object.entries(templates)) {
+  const target = join(output, name)
+  const copy = (from, to) => {
+    if (!existsSync(join(root, from))) throw new Error(`There is no ${from} any more`)
+    mkdirSync(dirname(join(target, to)), { recursive: true })
+    cpSync(join(root, from), join(target, to), { recursive: true, filter: (file) => !file.endsWith('.DS_Store') })
+  }
+  for (const file of files) copy(`${app}/${file}`, file)
+  for (const [file, content] of Object.entries(shared)) {
+    if (typeof content === 'string') writeFileSync(join(target, file), content)
+    else copy(content.from, file)
+  }
+  writeFileSync(join(target, 'README.md'), README + readme)
+
+  const { scripts: { typecheck, cms, seed }, dependencies, devDependencies: { '@playwright/test': _, fflate: __, ...devDependencies } } = manifest(app)
+  writeFileSync(join(target, 'package.json'), `${JSON.stringify({
+    name: 'my-site', version: '0.0.0', private: true, type: 'module', engines: { node: '>=22' },
+    scripts: { dev: 'next dev', build: 'next build', start: 'next start', typecheck, cms, seed },
+    dependencies: { ...dependencies, 'iku-cms': `^${manifest('packages/iku').version}` }, devDependencies,
+  }, null, 2)}\n`)
+}

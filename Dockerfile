@@ -7,6 +7,7 @@ COPY packages/create-iku-cms/package.json packages/create-iku-cms/
 # pnpm only links the command when its file is there.
 COPY packages/iku/bin packages/iku/bin
 COPY apps/demo/package.json apps/demo/
+COPY apps/blank/package.json apps/blank/
 RUN pnpm install --frozen-lockfile
 
 # Also the image for command-line tools: docker compose run --rm tools <command>
