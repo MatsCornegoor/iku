@@ -227,6 +227,36 @@ claude mcp add --transport http my-site https://example.com/api/cms/mcp --header
 - **Types with `ai: false`** do not exist here either.
 - Apps that can only sign in with OAuth, such as Claude on the web, cannot connect yet.
 
+## Filling a site from a folder
+
+For a new site, write the content as files and let one command save it. It is made for AI agents: it needs no key and no running site, and every error says how to fix it.
+
+```sh
+npx iku-cms content:model                     # the document types and fields, and how to write them
+npx iku-cms content:apply content --dry-run   # only reports
+npx iku-cms content:apply content             # saves drafts; add --publish to put them online
+```
+
+```json
+{
+  "_id": "page-home",
+  "_type": "page",
+  "title": "Bakery Zon",
+  "slug": { "_type": "slug", "current": "home" },
+  "cover": { "_type": "image", "asset": "./images/bread.jpg", "alt": "A loaf of sourdough bread" },
+  "body": { "_markdown": "## Our bread\n\nBaked with **flour** and [time](/about)." }
+}
+```
+
+- **One `.json` file per document,** or a list of them, in any folder structure. Paths of images and files start at the folder that you apply, and cannot leave it.
+- **Rich text** can be Markdown. To mix it with images, write a list: `[{ "_markdown": "…" }, { "_type": "image", … }]`.
+- **Languages** are documents of their own, with `"language": "nl"` and the `_id` of the first one in `translationGroup`.
+- **All or nothing:** everything is checked first, and one error stops it. With `--publish`, documents that refer to each other go online together.
+- **Run it again** to save only what is different. A document that someone changed in the studio since is left alone and reported; `--replace` overwrites it, and the history keeps the earlier version. What you remove from the folder stays on the site.
+- **It writes to the database in `LIBSQL_URL`,** and says so first. Like other imports, it also fills in `readOnly` fields. `--json` gives output for programs.
+
+Scripts can do the same with `applyContent(cms, folder, { publish, replace, dryRun })` from `iku-cms/server`.
+
 ## Version history
 
 **History** in the menu above a document (•••) shows its versions: who changed or published it, and when. Click a version to see it in the form, with the fields that differ from now, and restore it. Restoring changes the draft, so what is live stays until you publish.
@@ -357,6 +387,7 @@ Not carried over: version history, comments, scheduled releases, Sanity plugins,
 | --- | --- |
 | `doctor` | Checks settings, database, storage, broken references, and published content against the schema |
 | `user:create`, `export`, `import` | Accounts, and moving everything to another database |
+| `content:model`, `content:apply` | [Filling a site from a folder](#filling-a-site-from-a-folder) |
 | `schemas:sanity`, `import:sanity` | See above |
 
 Published pages stay cached until something is published in the studio. The command line cannot clear that cache: publish any document, or rebuild.
