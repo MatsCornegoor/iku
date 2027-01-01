@@ -2,7 +2,7 @@
 # Add `--profile s3` to also run a local S3 server (versitygw; MinIO no longer publishes images).
 services:
   app:
-    build: { context: ., target: app }
+    build: { context: ., target: app, args: { S3_PUBLIC_URL: "${S3_PUBLIC_URL:-}" } }
     restart: unless-stopped
     ports: ["${PORT:-3000}:3000"]
     environment: &env
