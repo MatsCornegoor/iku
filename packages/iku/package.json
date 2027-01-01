@@ -59,6 +59,14 @@
       "types": "./dist/server/index.d.ts",
       "default": "./dist/server/index.js"
     },
+    "./plugins/forms": {
+      "types": "./dist/plugins/forms/index.d.ts",
+      "default": "./dist/plugins/forms/index.js"
+    },
+    "./plugins/forms/site": {
+      "types": "./dist/plugins/forms/site.d.ts",
+      "default": "./dist/plugins/forms/site.js"
+    },
     "./plugins/redirects": {
       "types": "./dist/plugins/redirects/index.d.ts",
       "default": "./dist/plugins/redirects/index.js"

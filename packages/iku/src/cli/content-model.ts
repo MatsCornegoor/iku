@@ -49,5 +49,5 @@ These types have a document per language: ${translated.join(', ')}. Languages: $
 ${pages.join('\n')}${Object.values(routes).includes('') ? '\nThe slug "home" is the front page.' : ''}
 ` : ''}
 # Document types
-${types.map((t) => `${describeDocument(t)}${t.ai ? '' : '\n(Private: this type is for personal data, such as form submissions. Do not make up documents for it.)'}`).join('\n\n')}`
+${types.map((t) => `${describeDocument(t)}${t.ai ? '' : '\n(Private: this type is for personal data. Do not make up documents for it.)'}`).join('\n\n')}`
 }

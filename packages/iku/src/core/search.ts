@@ -1,6 +1,7 @@
 import type { Json } from './content-store.js'
 import { getAt, isObject } from './paths.js'
 import { titlePath } from './preview.js'
+import { withoutPrivate } from './schema/compile.js'
 import type { SchemaType } from './schema/types.js'
 
 /** Stored with every text. Change it when the texts are made in a different way, and all of them are made again. */
@@ -28,6 +29,7 @@ function textsIn(value: unknown): string[] {
 
 /** What a document is found by. Both start with a space, so that a space in front of a word finds where words begin. */
 export function searchTexts(type: SchemaType | undefined, document: Json, translated: boolean) {
+  document = withoutPrivate(type, document)
   const { language, translationGroup, ...rest } = document
   const path = type && titlePath(type)
   const title = path && getAt(document, path.split('.'))

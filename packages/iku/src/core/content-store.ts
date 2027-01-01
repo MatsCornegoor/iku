@@ -10,7 +10,7 @@ import { type Change, historyStatements, listVersions, versionContent } from './
 import { indexColumn } from './migrate.js'
 import { SEARCH_VERSION, searchTexts } from './search.js'
 import { groupOf, isTranslated, type Translations } from './translations.js'
-import { assertMayChange, assertMayPublish, assertMayRemove, type CurrentUser, envelopeSchema, type Marker, type Schema, validateDocument } from './schema/index.js'
+import { assertMayChange, assertMayPublish, assertMayRemove, type CurrentUser, envelopeSchema, type Marker, type Schema, validateDocument, withoutPrivate } from './schema/index.js'
 
 export type Json = Record<string, any>
 export interface DocumentRecord {
@@ -125,6 +125,8 @@ export function createContentStore({ db, schema, indexedFields = [], translation
       ...searchStatements(id, rev, draft, published),
     ]
   }
+  /** Also changes when a field becomes `private`, as its text has to go then. */
+  const searchVersion = SEARCH_VERSION + schema.documentTypes.flatMap((t) => t.fields.filter((f) => f.private).map((f) => `${t.name}.${f.name}:`)).join('')
   function searchStatements(id: string, rev: string, draft: Json, published: Json | null) {
     const guard = 'EXISTS (SELECT 1 FROM documents WHERE id = ? AND rev = ?)'
     return [
@@ -132,14 +134,14 @@ export function createContentStore({ db, schema, indexedFields = [], translation
       ...Object.entries({ draft, published }).flatMap(([perspective, document]) => {
         if (!document) return []
         const { title, body } = searchTexts(schema.getDocument(document._type), document, isTranslated(translations, document._type))
-        return [{ sql: `INSERT INTO search_texts (document_id, perspective, document_rev, search_title, search_body) SELECT ?, ?, ?, ?, ? WHERE ${guard}`, args: [id, perspective, SEARCH_VERSION + rev, title, body, id, rev] }]
+        return [{ sql: `INSERT INTO search_texts (document_id, perspective, document_rev, search_title, search_body) SELECT ?, ?, ?, ?, ? WHERE ${guard}`, args: [id, perspective, searchVersion + rev, title, body, id, rev] }]
       }),
     ]
   }
 
   /** Makes the search texts that are missing or old: from before there were any, after loading a backup, or after a change outside this store. */
   async function refreshSearch(): Promise<number> {
-    const { rows } = await db.execute(`SELECT id FROM documents LEFT JOIN search_texts ON document_id = id AND perspective = 'draft' WHERE document_rev IS NOT ? || rev`, [SEARCH_VERSION])
+    const { rows } = await db.execute(`SELECT id FROM documents LEFT JOIN search_texts ON document_id = id AND perspective = 'draft' WHERE document_rev IS NOT ? || rev`, [searchVersion])
     for (let i = 0; i < rows.length; i += 50) {
       const records = await getMany(rows.slice(i, i + 50).map((r) => String(r.id)))
       await db.batch([...records.values()].flatMap((r) => searchStatements(r.id, r.rev, r.draft, r.published)))
@@ -520,7 +522,7 @@ export function createContentStore({ db, schema, indexedFields = [], translation
   }
 
   const toContent = (record: DocumentRecord, perspective: Perspective): ContentDocument => ({
-    ...(perspective === 'published' ? record.published! : record.draft),
+    ...withoutPrivate(schema.getDocument(record.type), perspective === 'published' ? record.published! : record.draft),
     _id: record.id, _type: record.type, _createdAt: iso(record.createdAt), // When a draft was last touched is nobody's business outside the studio.
     _updatedAt: iso(perspective === 'published' ? record.publishedAt ?? record.updatedAt : record.updatedAt), _publishedAt: record.publishedAt === null ? null : iso(record.publishedAt),
   })
@@ -534,6 +536,9 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     const perspective = options.perspective ?? 'published'
     const paths = (options.expand ?? []).map((path) => path.split('.'))
     if (limits && paths.some((path) => path.length > limits.depth)) throw badRequest(`A path in "expand" can have at most ${limits.depth} parts`)
+    // Otherwise the answers would tell what is in a field that is not in them.
+    const closed = new Set((options.type === undefined ? schema.documentTypes : [options.type].flat().map(schema.getDocument)).flatMap((t) => t?.fields.filter((f) => f.private).map((f) => f.name) ?? []))
+    for (const field of [...Object.keys(options.filter ?? {}), ...(options.order ?? []).map((o) => o.field)]) if (closed.has(field.split(/[.[]/)[0])) throw badRequest(`"${field}" is private, so a query cannot use it`)
     const { items, total } = await list(options)
     const documents = items.map((record) => toContent(record, perspective))
     const used = { references: 0, size: 0 }

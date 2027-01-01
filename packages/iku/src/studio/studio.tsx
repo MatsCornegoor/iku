@@ -152,7 +152,8 @@ function Navigation({ activeTool, narrow = false, onSearch, onNavigate, footer }
           </ul>
         </Fragment>
       ))}
-      {others.length > 0 && <div className="mt-0.5"><Chain components={components.toolMenu} props={{ tools: others, activeTool }}><ul className="space-y-0.5">{others.map(link)}</ul></Chain></div>}
+      {/* Below a second list they would seem to belong to it. */}
+      {others.length > 0 && <div className={[...lists.values()].filter(Boolean).length > 1 ? 'mt-4' : 'mt-0.5'}><Chain components={components.toolMenu} props={{ tools: others, activeTool }}><ul className="space-y-0.5">{others.map(link)}</ul></Chain></div>}
       {/* The switch comes first: it is not always there, and the user should stay in place. */}
       {(footer || switchable) && (
         <div className="mt-auto shrink-0 pt-5">

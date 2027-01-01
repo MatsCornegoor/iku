@@ -2,11 +2,21 @@ import { Chat } from '@ai-sdk/react'
 import { DefaultChatTransport, isToolUIPart, lastAssistantMessageIsCompleteWithToolCalls, type UIMessage } from 'ai'
 import type { SentWith } from '../server/assistant.js'
 import type { Attached } from './attachments.js'
-import { announceChange } from './api.js'
+import type { SchemaType } from '../core/schema/types.js'
+import { announceChange, type ApiError } from './api.js'
 
 export type ChatMessage = UIMessage<Omit<SentWith, 'files'> & { files?: Attached[]; finishReason?: string; about?: string }>
 /** The tools that wait for a button in the browser. The server has the same list. */
 export const ASKS_EDITOR = ['tool-publish_document', 'tool-unpublish_document']
+
+/** What Claude hears when publishing or taking offline did not work. The editor sees the real reason next to the button. */
+export function replyForPublishing(type: SchemaType | undefined, { code, message, details }: Pick<ApiError, 'message'> & Partial<ApiError>) {
+  if (code === 'referenced') return { done: false, error: 'Other documents use this one' }
+  // The reasons can have the value of a private field in them.
+  if (type?.fields.some((f) => f.private)) return { done: false, error: 'Open it in the studio to see what is wrong' }
+  const markers = details?.markers as { path: unknown[]; message: string }[] | undefined
+  return { done: false, error: message, problems: markers?.map((m) => `${m.path.filter((p) => typeof p === 'string').join('.')}: ${m.message}`) }
+}
 
 /** The parts since the last time Claude was asked. */
 const lastStep = (message: ChatMessage) => message.parts.slice(message.parts.findLastIndex((p) => p.type === 'step-start') + 1)

@@ -84,9 +84,19 @@ const documents: Example[] = [
   ['page-shop', { _type: 'page', title: 'Shop', slug: slug('shop'), sections: [{ _type: 'productList', _key: randomKey(), heading: 'The whole shelf' }], seo: { _type: 'seo', description: 'Eight things with a face.' } }],
   ['page-journal', { _type: 'page', title: 'Journal', slug: slug('blog'), sections: [{ _type: 'latestPosts', _key: randomKey(), heading: 'Journal', count: 12 }], seo: { _type: 'seo', description: 'Notes and guides about small websites.' } }],
   ['page-about', { _type: 'page', title: 'About', slug: slug('about'), sections: [{ _type: 'textSection', _key: randomKey(), body: [text('About this shop', 'h1'), text('Iku Store is the example site of Iku, a small CMS for Next.js. The products do not exist, and you cannot order them.'), { ...image('journal-2'), _key: randomKey() }, text('Everything you see is content. Change a price, add a product or move a section in the studio, and it is on the site as soon as you publish.')] }] }],
+  ['form-contact', {
+    _type: 'form', title: 'Contact', button: 'Send', success: 'Thank you! Iku is looking at your message right now.', recipients: [],
+    questions: [
+      { _type: 'question', _key: 'name', label: 'Your name', type: 'name', required: true },
+      { _type: 'question', _key: 'email', label: 'Email address', type: 'email', required: true, help: 'Only used to answer you.' },
+      { _type: 'question', _key: 'subject', label: 'What is it about?', type: 'choice', choices: ['A product', 'The journal', 'Something else'] },
+      { _type: 'question', _key: 'message', label: 'Message', type: 'long', required: true },
+    ],
+  }],
+  ['page-contact', { _type: 'page', title: 'Contact', slug: slug('contact'), sections: [{ _type: 'contactForm', _key: randomKey(), heading: 'Say something', intro: 'Questions, ideas, or just a hello. This is an example, so nobody will answer, but you can read your message in the studio.', form: ref('form-contact') }], seo: { _type: 'seo', description: 'Send us a message.' } }],
   ['siteSettings', {
     _type: 'siteSettings', title: 'Iku Store', description: 'The example shop of Iku, a small CMS for Next.js. Nothing here is for sale.',
-    navigation: [['Shop', 'page-shop'], ['Journal', 'page-journal'], ['About', 'page-about']].map(([label, id]) => ({ _type: 'callToAction', _key: randomKey(), label, target: 'page', page: ref(id) })),
+    navigation: [['Shop', 'page-shop'], ['Journal', 'page-journal'], ['About', 'page-about'], ['Contact', 'page-contact']].map(([label, id]) => ({ _type: 'callToAction', _key: randomKey(), label, target: 'page', page: ref(id) })),
   }],
 ]
 

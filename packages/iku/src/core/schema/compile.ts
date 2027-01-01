@@ -110,8 +110,9 @@ export function compileSchema(definitions: NamedDefinition[]): Schema {
         const groups = field.group ? [field.group].flat() : []
         for (const g of groups) if (!type.groups.some((x) => x.name === g)) problems.push(`${fieldAt}: unknown group "${g}"`)
         if (field.fieldset && !type.fieldsets.some((x) => x.name === field.fieldset)) problems.push(`${fieldAt}: unknown fieldset "${field.fieldset}"`)
+        if (field.private && type.kind !== 'document') problems.push(`${fieldAt}: "private" only works on the fields of a document itself`)
         const compiledField = build(field, field.name, fieldAt)
-        type.fields.push({ name: field.name, groups, fieldset: field.fieldset, type: { ...compiledField, title: field.title ?? startCase(field.name) } })
+        type.fields.push({ name: field.name, groups, fieldset: field.fieldset, private: field.private === true, type: { ...compiledField, title: field.title ?? startCase(field.name) } })
       }
     }
 
@@ -171,6 +172,12 @@ function shell(kind: Kind, name: string): SchemaType {
     name, kind, title: startCase(name), validation: [], options: {}, fields: [], groups: [], fieldsets: [], of: [], to: [],
     weak: false, orderings: [], publicApi: true, ai: true, styles: [], lists: [], decorators: [], annotations: [],
   }
+}
+
+/** A document without its `private` fields. */
+export function withoutPrivate<T extends Record<string, any>>(type: SchemaType | undefined, document: T): T {
+  const names = type?.fields.filter((f) => f.private).map((f) => f.name)
+  return names?.length ? Object.fromEntries(Object.entries(document).filter(([key]) => !names.includes(key))) as T : document
 }
 
 /** The member an array item belongs to. */

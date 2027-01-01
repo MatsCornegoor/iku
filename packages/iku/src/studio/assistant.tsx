@@ -10,7 +10,7 @@ import type { SentWith } from '../server/assistant.js'
 import type { DocumentSummary } from '../server/summaries.js'
 import { announceChange, api, change } from './api.js'
 import { type Attached, type Attachments, droppedFiles, MAX_SEEN, useAttachments } from './attachments.js'
-import { ASKS_EDITOR, chatOf, type ChatMessage, forgetChat, remember } from './chat.js'
+import { ASKS_EDITOR, chatOf, type ChatMessage, forgetChat, remember, replyForPublishing } from './chat.js'
 import { Link, useStudio, useUser } from './context.js'
 import { Markdown } from './markdown.js'
 import { DocumentLink } from './open-document.js'
@@ -299,8 +299,10 @@ function AskToPublish({ part, answer }: { part: AnyToolPart; answer: Answer }) {
   const publishing = getToolName(part) === 'publish_document'
   const { id, type } = part.input ?? {}
   const waiting = part.state === 'input-available'
-  const summary = useSummary(waiting ? id : undefined)
+  const summary = useSummary(waiting || part.output?.done ? id : undefined)
+  const { schema } = useStudio()
   const [busy, setBusy] = useState(false)
+  const [reason, setReason] = useState<string>()
   const reply = (output: unknown) => answer(getToolName(part), part.toolCallId, output)
   const go = async () => {
     setBusy(true)
@@ -308,16 +310,17 @@ function AskToPublish({ part, answer }: { part: AnyToolPart; answer: Answer }) {
       const { rev } = await api<DocumentRecord>(`/documents/${encodeURIComponent(id)}`)
       await change(`/documents/${encodeURIComponent(id)}/${publishing ? 'publish' : 'unpublish'}`, { method: 'POST', body: { rev } })
       announceChange()
-      reply({ done: true, title: summary?.preview.title })
+      // Without the title, which can come from a private field.
+      reply({ done: true })
     } catch (error) {
-      const { message, details } = error as Error & { details?: { markers?: { path: unknown[]; message: string }[] } }
-      reply({ done: false, error: message, problems: details?.markers?.map((m) => `${m.path.filter((p) => typeof p === 'string').join('.')}: ${m.message}`) })
+      setReason((error as Error).message)
+      reply(replyForPublishing(schema.getDocument(type), error as Error))
     } finally { setBusy(false) }
   }
   if (part.state === 'input-streaming') return <Working label="Preparing…" />
   if (!waiting) {
-    const { done, error, title } = part.output ?? {}
-    return <p className="flex items-center gap-2 text-muted-foreground"><Icon icon={done ? CheckIcon : CircleAlertIcon} />{done ? `${publishing ? 'Published' : 'Taken offline'}: ${title ?? id}` : error ? `Not ${publishing ? 'published' : 'taken offline'}. ${error}` : publishing ? 'You chose not to publish' : 'You chose to keep it online'}</p>
+    const { done, error } = part.output ?? {}
+    return <p className="flex items-center gap-2 text-muted-foreground"><Icon icon={done ? CheckIcon : CircleAlertIcon} />{done ? `${publishing ? 'Published' : 'Taken offline'}: ${summary?.preview.title ?? '…'}` : error ? `Not ${publishing ? 'published' : 'taken offline'}. ${reason ?? error}` : publishing ? 'You chose not to publish' : 'You chose to keep it online'}</p>
   }
   const title = summary === null ? 'This document no longer exists' : summary?.preview.title ?? '…'
   return (

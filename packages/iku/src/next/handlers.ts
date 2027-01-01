@@ -122,7 +122,7 @@ const ROUTES: Route[] = [
     if (ids) return { items: await summarize(cms, [...(await cms.content.getMany(ids)).values()]), total: ids.length }
     const perspective = search.get('perspective') === 'published' ? 'published' : 'draft'
     const result = await cms.content.list({ ...readQuery(search), type: typesOf(search), ids: search.get('groq') ? await idsFromGroq(cms, user, search, perspective) : undefined, unpublished: search.has('unpublished'), perspective })
-    return { ...result, items: await summarize(cms, result.items, perspective) }
+    return { ...result, items: await summarize(cms, result.items, { perspective }) }
   }],
   /** Any GROQ query, drafts included. Only for editors: a query may read everything, and can be slow. */
   ['POST', 'groq', 'editor', async ({ request, cms, user }) => {
@@ -249,10 +249,10 @@ async function pluginRoutes(getCms: GetCms, name = ''): Promise<Route[]> {
   const { plugins } = await getCms()
   return (await plugins.routes(name)).map((route) => [route.method, ['plugins', name, ...route.path.split('/')].filter(Boolean).join('/'), route.access, async ({ request, params, cms, user }) => {
     const open = route.access === 'public'
-    if (open) countRequest(cms, request)
+    const visitor = open ? countRequest(cms, request) : undefined
     // Read here, so that a plugin cannot forget to limit it.
     const sized = request.body ? new NextRequest(request.url, { method: request.method, headers: request.headers, body: await readBytes(request, route.maxBytes ?? (open ? SMALL : undefined)) }) : request
-    return plugins.attempt(name, `${route.method} ${route.path}`, () => route.handler({ request: sized, params, user, config: cms.config, content: cms.content, clearCache: revalidateContent }), true)
+    return plugins.attempt(name, `${route.method} ${route.path}`, () => route.handler({ ...plugins.context(name), request: sized, params, user, visitor, clearCache: revalidateContent }), true)
   }])
 }
 
@@ -294,7 +294,7 @@ export function createHandlers(getCms: GetCms) {
     const urls = items.map((item) => {
       const url = new URL(`/api/cms${item.path}`, request.nextUrl.origin)
       // Checked after the address is resolved. Signing in, files and pages do not answer with JSON alone.
-      if (!/^\/api\/cms\/(documents|media(?!\/file\/)|query|groq|users|keys)(\/|$)/.test(url.pathname)) throw badRequest(`${item.path} cannot be part of a batch`)
+      if (!/^\/api\/cms\/(documents|media(?!\/file\/)|query|groq|users|keys|plugins)(\/|$)/.test(url.pathname)) throw badRequest(`${item.path} cannot be part of a batch`)
       try { return { url, path: url.pathname.split('/').slice(3).map(decodeURIComponent) } } catch { throw badRequest(`${item.path} is not a valid address`) }
     })
     const run = async (item: (typeof items)[number], i: number) => {
@@ -303,7 +303,7 @@ export function createHandlers(getCms: GetCms) {
       headers.delete('content-length')
       const inner = new NextRequest(url, { method: item.method, headers, ...(item.method !== 'GET' && item.body !== undefined && { body: JSON.stringify(item.body) }) })
       const response = await dispatch(inner, path, async () => user)
-      return { status: response.status, body: await response.json() }
+      return { status: response.status, body: await response.json().catch(() => null) }
     }
     const results: Awaited<ReturnType<typeof run>>[] = []
     for (const [i, item] of items.entries()) if (item.method !== 'GET') results[i] = await run(item, i)

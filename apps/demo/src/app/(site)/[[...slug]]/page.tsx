@@ -28,7 +28,7 @@ const load = cache(async (address: string) => {
     const prefix = config.routes[type]
     if (prefix && !path.startsWith(`${prefix}/`)) continue
     const slug = (prefix ? path.slice(prefix.length + 1) : path) || 'home'
-    const { items } = await fetchContent({ type, filter: { slug, language }, limit: 1, expand: ['author', 'sections.button.page', 'sections.products'] })
+    const { items } = await fetchContent({ type, filter: { slug, language }, limit: 1, expand: ['author', 'sections.button.page', 'sections.products', 'sections.form'] })
     if (items[0]) return items[0]
   }
   return null

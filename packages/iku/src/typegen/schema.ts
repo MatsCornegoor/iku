@@ -55,7 +55,7 @@ export function groqSchema({ schema, translations }: ResolvedConfig): GroqSchema
   /** Named objects as items of a list, by themselves because a type can contain itself. */
   const items = new Map<string, TypeNode>()
 
-  const fieldsOf = (type: SchemaType) => Object.fromEntries(type.fields.map((f) => [f.name, may(node(f.type))]))
+  const fieldsOf = (type: SchemaType) => Object.fromEntries(type.fields.filter((f) => !f.private).map((f) => [f.name, may(node(f.type))]))
   const options = (type: SchemaType, plain: TypeNode): TypeNode => {
     const list = Array.isArray(type.options.list) ? type.options.list.map((o: any) => (o !== null && typeof o === 'object' ? o.value : o)).filter((v: unknown) => typeof v === plain.type) : []
     return list.length ? oneOf([...new Set(list)].map((value) => ({ type: plain.type, value }) as TypeNode)) : plain

@@ -6,7 +6,7 @@ import type { Db } from '../core/db.js'
 import type { StorageDriver } from '../core/media-store.js'
 
 /** Sessions, sign-in codes and login attempts are left out: they are temporary and should not travel. */
-const TABLES = ['documents', 'doc_refs', 'media_assets', 'users', 'document_versions'] as const
+const TABLES = ['documents', 'doc_refs', 'media_assets', 'users', 'document_versions', 'plugin_data'] as const
 const PAGE = 200
 
 function literal(value: unknown): string {

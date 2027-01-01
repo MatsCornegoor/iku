@@ -1,10 +1,19 @@
 import type { PluginOptions } from '../studio/config.js'
 import type { ResolvedConfig } from './config.js'
 import type { ContentStore, Json } from './content-store.js'
+import type { SendMail } from './mailer.js'
+import type { PluginStore } from './plugin-store.js'
 import type { CurrentUser, DocumentDefinition, NamedDefinition } from './schema/index.js'
 
 /** What events and routes can use. */
-export interface PluginContext { config: ResolvedConfig; content: ContentStore }
+export interface PluginContext {
+  config: ResolvedConfig
+  content: ContentStore
+  /** For what is not content, such as messages of visitors: nothing else can read it. */
+  store: PluginStore
+  /** Sends an email through Resend, or null when that is not set up. */
+  sendMail: SendMail | null
+}
 export interface PublishEvent extends PluginContext {
   id: string
   type: string
@@ -35,7 +44,7 @@ export interface PluginRoute {
   /** The largest body it takes. By default 10 kB for `public`, and 5 MB for others. */
   maxBytes?: number
   /** Gives JSON, or a `Response`. */
-  handler: (context: PluginContext & { request: Request; /** The values behind `*`. */ params: string[]; user: CurrentUser | null; /** Call this after changing something public. */ clearCache: () => void }) => unknown
+  handler: (context: PluginContext & { request: Request; /** The values behind `*`. */ params: string[]; user: CurrentUser | null; /** The address of whoever asks, in a `public` route. Only known with `CLIENT_IP_HEADER`, or on Vercel. */ visitor?: string; /** Call this after changing something public. */ clearCache: () => void }) => unknown
 }
 export interface PluginServer { events?: PluginEvents; routes?: PluginRoute[] }
 type File<T> = () => T | Promise<T | { default: T }>

@@ -1,6 +1,7 @@
 /** Content model and helpers. Works in the browser, on the server and in config files. */
 export { type CmsConfig, defineConfig, pathFor, type ResolvedConfig, slugOf } from './core/config.js'
 export { definePlugin, type Forward, type Plugin, type PluginEvents, type PluginRoute, type PluginServer, type PublishEvent } from './core/plugins.js'
+export type { PluginStore, StoredItem } from './core/plugin-store.js'
 export type { Language, Translations, TranslationsConfig } from './core/translations.js'
 export type { DocumentVersion, HistoryConfig } from './core/history.js'
 export { editable } from './core/editing.js'
