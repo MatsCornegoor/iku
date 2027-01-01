@@ -20,7 +20,7 @@ test('lists the products and filters them by category', async ({ page }) => {
   await page.getByRole('button', { name: 'All', exact: true }).click()
   await expect(products(page)).toHaveCount(8)
   await page.getByRole('link', { name: 'Nap Beanie' }).click()
-  await expect(page).toHaveTitle('Nap Beanie')
+  await expect(page).toHaveTitle('Nap Beanie | Iku Store')
   await expect(page.getByRole('button', { name: 'Sold out' })).toBeDisabled()
 })
 

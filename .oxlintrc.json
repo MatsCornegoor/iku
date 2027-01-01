@@ -90,6 +90,9 @@
       { "regex": "^(\\.\\./)+(index|server|next|studio|ui|cli|plugins)\\b", "allowTypeImports": true, "message": "`typegen` only uses `core`" }] }] } },
     { "files": ["packages/iku/src/plugins/**"], "rules": { "typescript/no-restricted-imports": ["error", { "patterns": [
       { "regex": "^(\\.\\./)+(index|server|next|cli|typegen)\\b", "allowTypeImports": true, "message": "Plugins use `core`, and `studio` for their part in the studio" }] }] } },
+    // What a plugin offers to the site itself may also use the cache and images of Next.js.
+    { "files": ["packages/iku/src/plugins/*/site.ts"], "rules": { "typescript/no-restricted-imports": ["error", { "patterns": [
+      { "regex": "^(\\.\\./)+(index|server|studio|cli|typegen)\\b", "allowTypeImports": true, "message": "Only `core` and `next`, for the server of the site" }] }] } },
     { "files": ["packages/iku/src/plugins/*/index.ts"], "rules": { "iku/plugin-parts": "error" } },
     { "files": ["packages/iku/src/plugins/*/site*.tsx", "packages/iku/src/plugins/*/names.ts"], "rules": { "typescript/no-restricted-imports": ["error", { "patterns": [
       { "regex": "^(\\.\\./)+(index|server|next|studio|cli|typegen)\\b|^\\./(server|studio)\\b", "allowTypeImports": true, "message": "Visitors load this, so it stays without the server and the studio" }] }] } }

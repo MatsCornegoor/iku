@@ -34,6 +34,7 @@ assert.equal(types(), before, 'iku-types.ts is out of date')
 run('npm', ['run', 'build'])
 
 const port = process.env.PORT ?? '3440'
+env.SITE_URL = `http://localhost:${port}`
 const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', port], { cwd: site, env, stdio: 'inherit' })
 try {
   const visit = (path) => fetch(`http://localhost:${port}${path}`)
@@ -50,6 +51,10 @@ try {
     const image = html.match(/\/_next\/image\?url=[^" ]+/)?.[0].replaceAll('&amp;', '&')
     assert.ok(image, `${path} has no resized image`)
     assert.equal((await visit(image)).status, 200, image)
+    // next/og finds other libraries here than in this repository.
+    const shared = html.match(/property="og:image" content="([^"]+)/)?.[1].replaceAll('&amp;', '&')
+    if (shared) assert.match((await fetch(shared)).headers.get('content-type'), /^image\/(png|jpeg)/, shared)
+    assert.ok((await (await visit('/sitemap.xml')).text()).includes(`<loc>${env.SITE_URL}${path}</loc>`), `${path} is not in the sitemap`)
   }
   assert.equal((await visit('/nothing-here')).status, 404)
   assert.equal((await visit('/admin')).status, 200)

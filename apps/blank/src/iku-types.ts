@@ -45,13 +45,7 @@ export type Page = {
     }[]
     _key: string
   })[]
-  description?: string
-  shareImage?: {
-    _type: "image"
-    asset?: Reference<"sanity.imageAsset">
-    hotspot?: ImageHotspot
-    crop?: ImageCrop
-  }
+  seo?: Seo
 }
 
 export type SiteSettings = {
@@ -104,6 +98,19 @@ export type RichText = ({
   alt?: string
   _key: string
 })[]
+
+export type Seo = {
+  _type?: "seo"
+  title?: string
+  description?: string
+  image?: {
+    _type: "image"
+    asset?: Reference<"sanity.imageAsset">
+    hotspot?: ImageHotspot
+    crop?: ImageCrop
+  }
+  noIndex?: boolean
+}
 
 declare module 'iku-cms' {
   /** Document types, for `fetchContent({ type })`. */

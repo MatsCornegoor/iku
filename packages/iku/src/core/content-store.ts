@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Row } from '@libsql/client'
+import { type AddressOptions, listAddresses } from './addresses.js'
 import { slugOf } from './config.js'
 import { type Db, isConstraintError } from './db.js'
 import { AppError, badRequest, conflict, notFound } from './errors.js'
@@ -614,8 +615,9 @@ export function createContentStore({ db, schema, indexedFields = [], translation
 
   const versions = (id: string) => listVersions(db, id)
   const version = (id: string, versionId: number) => versionContent(db, id, versionId)
+  const addresses = (options: AddressOptions) => listAddresses(db, translations, options)
 
-  return { events, refreshSearch, versions, version, restore, importMany, applyAll, translate, translationsOf, find, get, getMany, save, validate, publish, unpublish, discard, remove, list, query, scan, backlinks }
+  return { events, refreshSearch, versions, version, restore, importMany, applyAll, translate, translationsOf, find, get, getMany, save, validate, publish, unpublish, discard, remove, list, query, scan, backlinks, addresses }
 }
 export type ContentStore = ReturnType<typeof createContentStore>
 

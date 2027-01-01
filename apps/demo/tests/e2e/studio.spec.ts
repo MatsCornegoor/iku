@@ -421,7 +421,7 @@ test('lists validation errors and jumps to the field', async ({ page }) => {
   await page.getByRole('button', { name: 'Add item' }).click()
   await page.getByRole('menuitem', { name: 'Hero' }).click()
   await page.getByRole('button', { name: 'Close dialog' }).click()
-  await page.getByRole('tab', { name: 'SEO' }).click()
+  await page.getByRole('tab', { name: 'Search and sharing' }).click()
   await more(page, 'Validation')
   // A panel on the right of the document, as high as it is. The form beside it stays usable.
   const panel = page.getByRole('dialog', { name: 'Validation' })
@@ -474,10 +474,10 @@ test('translates a document, and shows each language on its own page', async ({ 
   expect((await request.get('/nl/offer')).status()).toBe(404)
   await publish(page)
   await page.goto('/nl/offer')
-  await expect(page).toHaveTitle('Aanbod')
+  await expect(page).toHaveTitle('Aanbod | Iku Store')
   await page.getByRole('navigation', { name: 'Languages' }).getByRole('link', { name: 'English' }).click()
   await expect(page).toHaveURL(/\/offer$/)
-  await expect(page).toHaveTitle('Offer')
+  await expect(page).toHaveTitle('Offer | Iku Store')
 
   await page.goto('/admin/structure/page/offer-nl')
   await page.getByRole('button', { name: 'Language: Nederlands' }).click()

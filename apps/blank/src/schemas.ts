@@ -56,13 +56,11 @@ const columns = defineArrayMember({
 
 const page = defineType({
   name: 'page', type: 'document',
-  groups: [{ name: 'content', default: true }, { name: 'seo', title: 'Search and sharing' }],
+  groups: [{ name: 'content', default: true }],
   fields: [
     defineField({ name: 'title', type: 'string', group: 'content', validation: (rule) => rule.required() }),
     defineField({ name: 'slug', type: 'slug', group: 'content', description: 'Use "home" for the front page.', options: { source: 'title' }, validation: (rule) => rule.required() }),
     defineField({ name: 'sections', type: 'array', group: 'content', of: [hero, text, columns] }),
-    defineField({ name: 'description', type: 'text', rows: 3, group: 'seo', description: 'One or two sentences for search results.', validation: (rule) => rule.max(160).warning('Search results cut off long descriptions') }),
-    defineField({ name: 'shareImage', type: 'image', group: 'seo', description: 'Shown when someone shares the page. 1200 × 630 works best.' }),
   ],
   preview: { select: { title: 'title', slug: 'slug.current' }, prepare: ({ title, slug }) => ({ title, subtitle: slug === 'home' ? '/' : slug && `/${slug}` }) },
 })

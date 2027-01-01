@@ -20,7 +20,7 @@ export function appFiles(root: string, kind: 'page' | 'route'): { route: string;
 const withoutComments = (code: string) => code.replace(/\/\*[^]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
 const ADD = 'Run `npx iku-cms init`: it adds the files that are missing, and leaves the others alone'
 
-export function checkFiles(root: string): Problem[] {
+export function checkFiles(root: string, plugins: string[] = []): Problem[] {
   const problems: Problem[] = []
   const add = (level: Problem['level'], message: string, fix: string, where?: string) => problems.push({ level, check: 'project', where, message, fix })
   const pages = appFiles(root, 'page')
@@ -47,6 +47,10 @@ export function checkFiles(root: string): Problem[] {
   if (!config || !/\bwithIku\b/.test(withoutComments(readFileSync(join(root, config), 'utf8')).replace(/^\s*import\b[^]*?from\s*['"].*$/gm, ''))) {
     add('warning', config ? 'withIku is not used here. Without it, other sites can show your studio in a frame' : 'There is no next.config.ts with withIku. Without it, other sites can show your studio in a frame',
       `${config ? 'Write' : 'Run `npx iku-cms init`, or make next.config.ts with'}: import { withIku } from 'iku-cms/config', and export default withIku(${config ? 'yourConfig' : '{}'})`, config)
+  }
+  // The plugin cannot add this file itself, and without it nobody notices that the sitemap is missing.
+  if (plugins.includes('seo') && !existsSync(join(root, 'public/sitemap.xml')) && !['app', 'src/app'].some((d) => existsSync(join(root, d)) && readdirSync(join(root, d)).some((f) => /^sitemap\.\w+$/.test(f)))) {
+    add('warning', 'The plugin seo() is on, but there is no sitemap', "Make app/sitemap.ts with: export { sitemap as default } from '@/iku'. The README of iku-cms, under \"Search engines\", has the other lines")
   }
   return problems
 }

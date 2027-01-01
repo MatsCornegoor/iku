@@ -34,7 +34,7 @@ function imagesOf(images: Images = {}): { images: Images; sources: string } {
     images: {
       ...images, remotePatterns,
       // Without this setting, Next.js allows every file of the site itself.
-      ...(images.localPatterns && { localPatterns: [...images.localPatterns, { pathname: '/api/cms/media/file/**', search: '' }] }),
+      ...(images.localPatterns && { localPatterns: [...images.localPatterns, ...['media/file', 'plugins/seo/image'].map((folder) => ({ pathname: `/api/cms/${folder}/**`, search: '' }))] }),
     },
     // A loader of the site's own decides for itself.
     sources: images.loaderFile || (images.loader && images.loader !== 'default') ? '*' : remotePatterns.filter((p) => reachable(p.hostname)).map(startOf).filter(Boolean).join(' '),

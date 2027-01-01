@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { cache } from 'react'
 import { editable } from 'iku-cms'
-import { fetchContent, fetchTranslations, notFound } from '@/iku'
+import { fetchContent, fetchTranslations, metadataFor, notFound } from '@/iku'
 import config from '@/iku.config'
 import { PostArticle } from '@/site/content'
 import { Sections } from '@/site/sections'
@@ -35,14 +35,7 @@ const load = cache(async (address: string) => {
 })
 const pathOf = async ({ params }: Props) => ((await params).slug ?? []).map(decodeURIComponent).join('/')
 
-export async function generateMetadata(props: Props): Promise<Metadata> {
-  const doc = await load(await pathOf(props))
-  if (!doc) return {}
-  const own = doc._type === 'product' ? { image: doc.images?.[0], text: doc.summary } : doc._type === 'post' ? { image: doc.cover, text: doc.excerpt } : undefined
-  const image = doc.seo?.image?.asset?.url ?? own?.image?.asset?.url
-  const versions = await fetchTranslations(doc)
-  return { alternates: { languages: Object.fromEntries(versions.map((v) => [v.language, v.path ?? undefined])) }, title: doc.seo?.title || doc.title, description: doc.seo?.description || own?.text, openGraph: image ? { images: [image] } : undefined }
-}
+export const generateMetadata = async (props: Props): Promise<Metadata> => metadataFor(await load(await pathOf(props)))
 
 export default async function SitePage(props: Props) {
   const path = await pathOf(props)
