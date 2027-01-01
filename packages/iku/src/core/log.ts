@@ -10,8 +10,10 @@ function write(level: Exclude<LogLevel, 'silent'>, event: string, data: Record<s
   const line = process.env.NODE_ENV === 'production'
     ? JSON.stringify({ time: new Date().toISOString(), level, event, ...fields })
     : `[${level}] ${event} ${Object.keys(fields).length ? JSON.stringify(fields) : ''}`
+  // `next dev` shows everything in console.error as an error, in a badge on the page.
+  if (process.env.NODE_ENV === 'development' && LEVELS[level] < LEVELS.warn) console.info(line)
   // stderr, so CLI scripts can use stdout for their own output.
-  console.error(line)
+  else console.error(line)
 }
 
 /** One JSON line per event in production. Set LOG_LEVEL=debug to see every SQL statement. */

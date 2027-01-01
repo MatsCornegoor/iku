@@ -154,6 +154,11 @@ describe('pages', () => {
     ])
   })
 
+  it('misses a title on a whole page', async () => {
+    const { problems } = await run({ '/': '<html><head><title>x</title></head></html>', '/blog/a': '<html><body><svg><title>Logo</title></svg></body></html>' }, [home, posts[0]])
+    expect(messages(problems)).toEqual(['/blog/a  a (post) | The page has no title, for browser tabs and search results'])
+  })
+
   it('finds server errors, and redirects that lead nowhere', async () => {
     const { problems } = await run({ '/': 500, '/blog/a': { to: '/old' }, '/blog/b': { to: '/blog/b' }, '/blog/c': { to: 'https://else.where/' } }, [home, ...posts], { errorFor: () => 'TypeError: x (src/page.tsx:3)' })
     expect(messages(problems)).toEqual([

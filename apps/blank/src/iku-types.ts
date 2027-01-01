@@ -65,6 +65,11 @@ export type SiteSettings = {
   description?: string
   navigation?: (CallToAction & { _type: "callToAction"; _key: string })[]
   footer?: string
+  notFound?: {
+    _type?: "object"
+    heading?: string
+    text?: string
+  }
 }
 
 export type CallToAction = {

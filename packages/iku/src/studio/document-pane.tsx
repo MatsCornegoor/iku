@@ -143,7 +143,7 @@ function LoadedPane({ id, type, singleton, views, params, setParams, backHref, r
     rememberPreviewed(tab, draftUrl!, id)
     tab.location.href = `/api/cms/preview?path=${encodeURIComponent(draftUrl!)}`
   }
-  const locations = useLocations(shown, preview.title)
+  const locations = useLocations({ ...shown, _id: id, _type: type }, preview.title)
   const tones = new Map(inspectors.map((i) => [i.name, i.tone?.({ markers })]))
   const alert = (['critical', 'caution'] as const).find((tone) => [...tones.values()].includes(tone)) ?? [...tones.values()].find(Boolean)
   // A field gets the focus once the window over it is gone, which puts it back where it was.

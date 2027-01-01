@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { applyContent, contentApply, readContent, targetOf } from '@/cli/content'
+import { applyContent, contentApply, contentDelete, readContent, targetOf } from '@/cli/content'
 import { folderModel } from '@/cli/content-model'
 import { imageSize } from '@/cli/image-size'
 import { defineConfig } from '@/core/config'
@@ -290,6 +290,20 @@ describe('what is wrong in a folder', () => {
       expect(await contentApply(folder({ 'a.json': page('a') }), async () => config, { json: true, dryRun: true })).toBe(true)
       expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({ ok: true, written: false, target: { database: { remote: false } }, documents: [{ id: 'a', action: 'create' }] })
       expect(existsSync(file)).toBe(false)
+    } finally { log.mockRestore(); vi.unstubAllEnvs() }
+  })
+
+  it('deletes documents by id, unless another one refers to them', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.stubEnv('LIBSQL_URL', `file:${join(tempDir(), 'cms.db')}`)
+    try {
+      const open = async () => config
+      await contentApply(folder({ 'a.json': [page('a', { related: [ref('b')] }), page('b')] }), open, { publish: true })
+      await expect(contentDelete([], open)).rejects.toThrow('Give the id')
+      await expect(contentDelete(['a', 'x'], open)).rejects.toThrow('There is no document "x". Nothing was deleted')
+      await expect(contentDelete(['b'], open)).rejects.toThrow('"b" was not deleted. Cannot delete: used by "a". Remove that reference first')
+      await contentDelete(['a', 'b'], open)
+      await expect(contentDelete(['a'], open)).rejects.toThrow('no document "a"')
     } finally { log.mockRestore(); vi.unstubAllEnvs() }
   })
 
