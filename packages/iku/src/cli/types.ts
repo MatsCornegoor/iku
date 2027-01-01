@@ -20,15 +20,20 @@ export async function readSources(root: string, except?: string): Promise<Source
   return Promise.all(paths.sort().map(async (path) => ({ path: relative(root, path).split(sep).join('/'), text: await readFile(path, 'utf8') })))
 }
 
+/** The folder of the project that a config belongs to. */
+export function projectRoot(config: string): string {
+  let root = dirname(config)
+  while (!existsSync(join(root, 'package.json')) && dirname(root) !== root) root = dirname(root)
+  return existsSync(join(root, 'package.json')) ? root : dirname(config)
+}
+
 export interface TypesResult extends GeneratedTypes { /** The generated file. */ file: string; root: string; /** Whether the file was different, or not there. */ changed: boolean }
 
 /** Writes `iku-types.ts` next to the config, or only compares it with `check`. */
 export async function writeTypes({ config: given, out, check = false }: { config?: string; out?: string; check?: boolean } = {}): Promise<TypesResult> {
   const config = findConfig(given)
   const file = out ? resolve(out) : join(dirname(config), 'iku-types.ts')
-  let root = dirname(config)
-  while (!existsSync(join(root, 'package.json')) && dirname(root) !== root) root = dirname(root)
-  if (!existsSync(join(root, 'package.json'))) root = dirname(config)
+  const root = projectRoot(config)
   const [resolved, files] = await Promise.all([loadConfig(given), readSources(root, file)])
   const result = generateTypes(resolved, files)
   const before = existsSync(file) ? await readFile(file, 'utf8') : undefined

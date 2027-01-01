@@ -6,7 +6,7 @@ import type { Conditional, ConditionalContext, SchemaType } from './types.js'
 
 export interface Marker { level: Level; path: Path; message: string }
 export interface FoundReference { path: Path; id: string; to: string[]; weak: boolean; asset: boolean }
-export interface ValidationResult { markers: Marker[]; references: FoundReference[] }
+export interface ValidationResult { markers: Marker[]; references: FoundReference[]; /** The addresses in fields of type url, without hidden ones. */ urls: { path: Path; value: string }[] }
 
 /** The envelope every document must satisfy, drafts included. */
 export const envelopeSchema = z.looseObject({
@@ -68,8 +68,9 @@ export async function validateDocument(
 ): Promise<ValidationResult> {
   const markers: Marker[] = []
   const references: FoundReference[] = []
+  const urls: ValidationResult['urls'] = []
   const root = schema.getDocument(String(document._type))
-  if (!root) return { markers: [{ level: 'error', path: [], message: `Unknown document type "${document._type}"` }], references }
+  if (!root) return { markers: [{ level: 'error', path: [], message: `Unknown document type "${document._type}"` }], references, urls }
 
   async function visit(type: SchemaType, value: unknown, path: Path, parent: unknown): Promise<void> {
     if (evaluate(type.hidden, { document, parent, value, currentUser })) return
@@ -84,6 +85,7 @@ export async function validateDocument(
         for (const issue of parsed.error.issues) markers.push({ level: 'error', path: [...path, ...(issue.path as (string | number)[])], message: issue.message })
         return
       }
+      if (type.kind === 'url' && typeof value === 'string') urls.push({ path, value })
       if (type.kind === 'url' && !rules.some((r) => r.uriOptions)) {
         const ok = typeof value === 'string' ? checkUrl(value, type.options) : 'Expected a URL'
         if (ok !== true) markers.push({ level: 'error', path, message: ok })
@@ -152,5 +154,5 @@ export async function validateDocument(
   }
 
   await visit(root, document, [], undefined)
-  return { markers, references }
+  return { markers, references, urls }
 }

@@ -14,6 +14,7 @@ import { provisionDatabase } from './provision-org.js'
 import { createCms } from '../server/cms.js'
 
 process.env.LOG_LEVEL ??= 'warn'
+const given = { ...process.env }
 // Values that are already set win, so .env.local goes first, as in Next.js.
 for (const file of ['.env.local', '.env']) if (existsSync(file)) process.loadEnvFile(file)
 
@@ -26,6 +27,7 @@ const { positionals: [command, ...rest], values } = parseArgs({
     group: { type: 'string', default: 'default' }, location: { type: 'string', default: 'ams' }, 'with-media': { type: 'boolean', default: false }, public: { type: 'boolean', default: false },
     check: { type: 'boolean', default: false }, out: { type: 'string' },
     publish: { type: 'boolean', default: false }, json: { type: 'boolean', default: false },
+    url: { type: 'string' }, 'skip-pages': { type: 'boolean', default: false }, max: { type: 'string', default: '100' },
   },
 })
 
@@ -69,6 +71,16 @@ const commands: Record<string, { help: string; run: () => Promise<void> }> = {
     async run() {
       const { doctor } = await import('./doctor.js')
       if (!(await doctor(await loadConfig(values.config)))) process.exitCode = 1
+    },
+  },
+  check: {
+    help: `[--url http://localhost:3000] [--skip-pages]   Check everything: setup, content, project files, types, queries, routes, and every public page. Only reads
+                Starts the site itself, or uses a running one with --url   [--max 100] pages to request   [--json] output for programs`,
+    async run() {
+      const { check } = await import('./check/index.js')
+      const code = await check({ config: values.config, out: values.out, url: values.url, skipPages: values['skip-pages'], max: Number(values.max), json: values.json, env: given })
+      // A database that does not answer would keep this process waiting.
+      process.stdout.write('', () => process.exit(code))
     },
   },
   types: {
