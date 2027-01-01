@@ -678,7 +678,7 @@ export function describeContent(plan: ContentPlan & { written?: boolean }, { dry
     ...(errors.length ? [`${plural(errors.length, 'error')}, so nothing was written:`, ...errors.flatMap(describeProblem)] : [
       `${dryRun ? 'This would be' : 'Done'}: ${count('create')} new, ${count('update')} changed, ${count('none')} the same, ${count('skip')} left alone. ${plural(uploads.length, 'new file')}. ${documents.filter((d) => d.publish).length} published`,
       ...(skipped ? ['To overwrite what was left alone, add --replace. The earlier version stays in the history'] : []),
-      ...(dryRun ? ['Nothing was written (--dry-run)'] : documents.some((d) => d.publish) ? ['If the site is already running, publish any document in the studio to refresh its cached pages'] : documents.some((d) => d.action === 'create' || d.action === 'update') ? ['These are drafts, which visitors do not see. Publish them in the studio, or add --publish'] : []),
+      ...(dryRun ? ['Nothing was written (--dry-run)'] : documents.some((d) => d.publish) ? ['`next dev` shows this at once. A site in production does so after its next build, or when someone publishes in the studio'] : documents.some((d) => d.action === 'create' || d.action === 'update') ? ['These are drafts, which visitors do not see. Publish them in the studio, or add --publish'] : []),
     ]),
   ]
 }
@@ -706,4 +706,23 @@ export async function contentApply(folder: string | undefined, getConfig: () => 
     console.log(JSON.stringify({ ok: false, written: false, dryRun, target, documents: [], files: [], texts: [], errors: [{ message: error instanceof Error ? error.message : String(error) }], warnings: [] }, null, 2))
     return false
   }
+}
+
+/** Deletes documents one by one. Checks all ids first, and stops at a document that another one refers to. */
+export async function contentDelete(ids: string[], getConfig: () => Promise<ResolvedConfig>): Promise<void> {
+  if (!ids.length) throw new Error('Give the id of a document, for example: npx iku-cms content:delete page-about')
+  const config = await getConfig()
+  const env = readEnv()
+  console.log([...describeTarget(targetOf(env)), ''].join('\n'))
+  const cms = await createCms(config, { env })
+  try {
+    const found = await cms.content.getMany(ids)
+    const unknown = ids.filter((id) => !found.has(id))
+    if (unknown.length) throw new Error(`There is no document ${unknown.map((id) => `"${id}"`).join(' or ')}. Nothing was deleted`)
+    for (const id of new Set(ids)) {
+      await cms.content.remove(id).catch((error) => { throw new Error(`"${id}" was not deleted. ${error instanceof Error ? error.message : error}. Remove that reference first`) })
+      console.log(`  ${id}  deleted`)
+    }
+    console.log('\nIs there still a file for it? Then remove that too, or `content:apply` makes the document again')
+  } finally { cms.db.close() }
 }

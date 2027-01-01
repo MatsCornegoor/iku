@@ -34,15 +34,18 @@ export interface Translation { _id: string; language: string; languageTitle: str
 
 class Nothing extends Error { constructor(readonly answer: unknown) { super('Nothing found') } }
 const isNothing = (value: any) => value == null || (Array.isArray(value) ? !value.length : Array.isArray(value.items) && !value.items.length)
-/** Cached until something is published. Empty answers are not kept: visitors can make up addresses without end. */
+/**
+ * Cached until something is published, or the site is built again. Empty answers are not kept: visitors can make up
+ * addresses without end. `next dev` always reads: commands such as `content:apply` cannot clear its cache.
+ */
 function cached<A extends unknown[], T>(read: (...args: A) => Promise<T>, name: string): (...args: A) => Promise<T> {
   // Only an error keeps `unstable_cache` from storing the answer.
   const stored = unstable_cache(async (...args: A) => {
     const answer = await read(...args)
     if (isNothing(answer)) throw new Nothing(answer)
     return answer
-  }, [name], { tags: [TAG] })
-  return (...args) => stored(...args).catch((error) => { if (error instanceof Nothing) return error.answer as T; throw error })
+  }, [name, process.env.IKU_BUILD ?? ''], { tags: [TAG] })
+  return (...args) => process.env.NODE_ENV === 'development' ? read(...args) : stored(...args).catch((error) => { if (error instanceof Nothing) return error.answer as T; throw error })
 }
 
 export function createSite(getCms: GetCms, config: ResolvedConfig) {

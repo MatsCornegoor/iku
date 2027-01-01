@@ -7,5 +7,6 @@
     { "_type": "callToAction", "label": "Home", "page": { "_type": "reference", "_ref": "page-home" } },
     { "_type": "callToAction", "label": "About", "page": { "_type": "reference", "_ref": "page-about" } }
   ],
-  "footer": "© My site"
+  "footer": "© My site",
+  "notFound": { "heading": "Page not found", "text": "There is nothing at this address. Use the menu to find what you need." }
 }

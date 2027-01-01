@@ -191,6 +191,8 @@ export async function checkPages({ url, config, routes, own = false, max = 100, 
       else if (notFound) fail(page, `404 ${page.type}`, `The page ${through}is not found (404), but routes in the config say that documents of type "${page.type}" live there`, `Make a page for /${route ? `${route}/` : ''}[slug] that finds this document, or change routes`)
       else if (status >= 400) { const text = why(); fail(page, `${status} ${text}`, `The page ${through}gives an error (${status})${text ? `: ${text}` : ''}`, text ? WORK : status < 500 ? 'Visitors cannot open this page. Look at its code, and at proxy.ts' : 'The log of the site has the error. Without --url, this command starts the site itself and shows it') }
       else if (errors.length) { const text = why(); fail(page, `part ${text ?? errors[0].digest}`, `A part of the page gives an error${text ? `: ${text}` : ''}`, WORK) }
+      // A drawing can have a title too.
+      else if (status === 200 && page.type && /<html[\s>]/i.test(body) && !/<title[^>]*>\s*[^<\s]/i.test(body.replace(/<svg[^]*?<\/svg>/gi, ''))) fail(page, 'title', 'The page has no title, for browser tabs and search results', 'Give `title` in generateMetadata of the page', 'warning')
       for (const [from, to] of [[found.links, links], [found.images, images]] as const) for (const target of from) to.set(target, [...(to.get(target) ?? []), page.path])
     }
     return true

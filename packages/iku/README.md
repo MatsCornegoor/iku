@@ -24,7 +24,7 @@ Or in a Next.js site you already have:
 
 ```sh
 npm install iku-cms
-npx iku-cms init                                   # adds six small files, and `withIku` to next.config.ts
+npx iku-cms init                                   # adds a few small files, and `withIku` to next.config.ts
 npx iku-cms user:create --email you@example.com    # prints a password
 npm run dev                                         # the studio is on /admin
 ```
@@ -37,6 +37,9 @@ This uses a SQLite file and a media folder in `./data`; add that folder to `.git
 | `iku.ts` | Connects it to Next.js: `fetchContent`, `isPreviewing`, `currentUser` |
 | `studio.tsx`, `plugins/index.ts` | How the studio looks and works, and your own plugins |
 | `app/admin/[[...path]]/page.tsx`, `app/api/cms/[...path]/route.ts` | The studio and its API. These two addresses are fixed for now |
+| `AGENTS.md`, `CLAUDE.md` | How AI agents work on the site. `CLAUDE.md` only points Claude Code to the other |
+
+**With an AI agent,** such as Claude Code or Codex: open the folder and say what you want, for example "Make a website for my bakery, with our bread and opening hours". `AGENTS.md` tells it where things live, how to add sections and content, and how to check its work. Your own rules can go in there too. `init` adds its part to an `AGENTS.md` that you already have, and leaves your text alone.
 
 ## Content types
 
@@ -153,6 +156,8 @@ export const plugins = [readingTime({ field: 'body' })]
 
 `studio.tsx` adds them with `plugins: [structureTool(), …, ...plugins]`. A plugin can hold everything in this table:
 
+`S.singleton(type, id)` is a document that exists once. The id is the same as the type unless you give another, such as `S.singleton('siteSettings', 'siteSettings-nl')` for a second language.
+
 | Option | What it does |
 | --- | --- |
 | `plugins` | Bundles of everything below. Make one with `definePlugin`. |
@@ -252,7 +257,7 @@ npx iku-cms content:apply content             # saves drafts; add --publish to p
 - **Rich text** can be Markdown. To mix it with images, write a list: `[{ "_markdown": "…" }, { "_type": "image", … }]`.
 - **Languages** are documents of their own, with `"language": "nl"` and the `_id` of the first one in `translationGroup`.
 - **All or nothing:** everything is checked first, and one error stops it. With `--publish`, documents that refer to each other go online together.
-- **Run it again** to save only what is different. A document that someone changed in the studio since is left alone and reported; `--replace` overwrites it, and the history keeps the earlier version. What you remove from the folder stays on the site.
+- **Run it again** to save only what is different. A document that someone changed in the studio since is left alone and reported; `--replace` overwrites it, and the history keeps the earlier version. What you remove from the folder stays on the site, until you delete it in the studio or with `npx iku-cms content:delete <id>`.
 - **It writes to the database in `LIBSQL_URL`,** and says so first. Like other imports, it also fills in `readOnly` fields. `--json` gives output for programs.
 
 Scripts can do the same with `applyContent(cms, folder, { publish, replace, dryRun })` from `iku-cms/server`.
@@ -369,7 +374,7 @@ For documents without a page of their own, tell the tool where they appear: `pre
 
 Pages use Next.js incremental static regeneration (ISR). A page is built on its first visit and then served from the static cache (`x-nextjs-cache: HIT`). Publishing, unpublishing or deleting clears that cache at once, so the next visitor gets the new page, without a new build or deploy. Changing the texts of a file does so too. Saving a draft does not. Editors in preview skip the cache and always see live drafts.
 
-This needs `generateStaticParams` in the page, also when it returns an empty list. In `next dev`, Next.js builds every page again on each visit. Commands that import content cannot clear the cache of a running site: publish something afterwards.
+This needs `generateStaticParams` in the page, also when it returns an empty list. `next dev` caches nothing: it always shows what is in the database. Commands that import content cannot clear the cache of a site in production: publish something in the studio afterwards, or build the site again.
 
 With more than one app instance, each keeps its own page cache; set up a shared Next.js `cacheHandler` in that case.
 
@@ -387,7 +392,7 @@ const post = await fetchContent(`*[_type == "post" && slug.current == $slug][0]{
 
 - GROQ runs on `groq-js`, an open-source evaluator. The database first selects documents by `_type`, `_id` and `slug.current`; the rest happens in memory. **Always filter on `_type`**: a bare `*[…]` loads all content.
 - `now()` in a cached query keeps the time at which it was cached.
-- For large collections, the JSON form runs entirely in the database: `fetchContent({ type, filter, order, limit, expand })`.
+- For large collections, the JSON form runs entirely in the database: `fetchContent({ type, filter, order, limit, offset, expand })`. `order` is a list, such as `[{ field: 'publishedAt', direction: 'desc' }]`. It gives 50 documents, and 200 at most with `limit`; `total` says how many there are. The type of a result is `ContentResult<'post', 'author'>` from `iku-cms`, with the paths in `expand`.
 
 ### Types
 
@@ -458,10 +463,10 @@ Not carried over: version history, comments, scheduled releases, Sanity plugins,
 | `check` | Everything that `doctor` does, and [project files, types, queries, routes and every public page](#checking-the-site) |
 | `types` | Makes [TypeScript types](#types) for content and queries, and reports mistakes in queries |
 | `user:create`, `export`, `import` | Accounts, and moving everything to another database |
-| `content:model`, `content:apply` | [Filling a site from a folder](#filling-a-site-from-a-folder) |
+| `content:model`, `content:apply`, `content:delete` | [Filling a site from a folder](#filling-a-site-from-a-folder) |
 | `schemas:sanity`, `import:sanity` | See above |
 
-Published pages stay cached until something is published in the studio. The command line cannot clear that cache: publish any document, or rebuild.
+In production, published pages stay cached until something is published in the studio. The command line cannot clear that cache: publish any document, or build the site again. `next dev` always shows what is in the database.
 
 ## Settings
 

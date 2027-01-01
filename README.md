@@ -44,6 +44,8 @@ npm create iku-cms@latest my-site    # or: pnpm create iku-cms my-site
 
 It asks for a template: `blank`, a small site to build on, or `store`, an example shop. AI agents and scripts choose with `-- --template store`, and get `blank` otherwise.
 
+Every site comes with an `AGENTS.md`, so you can open the folder with an agent such as Claude Code and say what you want to make.
+
 To add Iku to a Next.js site you already have, run `npm install iku-cms` and `npx iku-cms init`. The [manual](packages/iku/README.md) covers the rest: the studio, the assistant, previews, settings and deploying.
 
 ## Moving from Sanity

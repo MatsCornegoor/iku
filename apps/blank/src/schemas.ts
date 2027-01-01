@@ -74,6 +74,10 @@ const siteSettings = defineType({
     defineField({ name: 'description', type: 'text', rows: 2, description: 'For search results of pages without a description of their own.' }),
     defineField({ name: 'navigation', type: 'array', of: [defineArrayMember({ type: 'callToAction' })] }),
     defineField({ name: 'footer', type: 'string' }),
+    defineField({
+      name: 'notFound', type: 'object', title: 'Page not found', description: 'Shown at an address that does not exist.',
+      fields: [defineField({ name: 'heading', type: 'string' }), defineField({ name: 'text', type: 'text', rows: 2 })],
+    }),
   ],
 })
 

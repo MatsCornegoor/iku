@@ -1,7 +1,9 @@
 // Makes the templates from the sites in `apps`, so there is one source for each.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { agentGuide } from '../../iku/src/cli/agents.ts'
 
 const root = fileURLToPath(new URL('../../..', import.meta.url))
 const output = fileURLToPath(new URL('../template', import.meta.url))
@@ -24,10 +26,15 @@ const ROWS = `| \`src/iku-types.ts\` | Types of the content. Made by \`npm run t
 The database and uploaded files are in \`data\`, which is not in git. Make backups of it.
 `
 
+// `next dev` adds these blocks to AGENTS.md. They are already in it, so that starting the site changes no file.
+const { writeAgentFiles, writeAgentUpgradeFiles } = createRequire(join(root, 'apps/blank/package.json'))('next/dist/server/lib/generate-agent-files.js')
+
 // Files that are the same in every new project: what they are copied from, or a text. Add others here.
 const shared = {
   'next.config.ts': { from: 'apps/blank/next.config.ts' },
   '.env.example': { from: 'apps/demo/.env.example' },
+  // Newer versions of Claude Code also read AGENTS.md without this, unless there is a CLAUDE.md in a folder above.
+  'CLAUDE.md': '@AGENTS.md\n',
   // npm leaves a file called .gitignore out of a package.
   _gitignore: `node_modules/
 .next/
@@ -58,7 +65,8 @@ const templates = {
 | --- | --- |
 | \`src/schemas.ts\` | The content types, with the sections of a page |
 | \`src/site/sections.tsx\` | How each section looks |
-| \`src/app/(site)\` | The header and footer, the pages and the 404 page |
+| \`src/app/[[...slug]]\` | The header and footer, the pages and the 404 page |
+| \`src/site/load.ts\` | Which document and language belong to an address |
 | \`src/app/globals.css\` | Colours, and the look of rich text |
 | \`src/iku.config.ts\`, \`src/studio.tsx\` | Addresses, languages, and how the studio works |
 | \`content\` | The first content. \`npm run seed\` puts it on the site, and \`npm run cms -- content:model\` explains how to write it |
@@ -95,6 +103,9 @@ for (const [name, { app, files, readme }] of Object.entries(templates)) {
     else copy(content.from, file)
   }
   writeFileSync(join(target, 'README.md'), README + readme)
+  writeFileSync(join(target, 'AGENTS.md'), agentGuide(name))
+  writeAgentFiles(target)
+  writeAgentUpgradeFiles(target)
 
   const { scripts: { typecheck, cms, seed }, dependencies, devDependencies: { '@playwright/test': _, fflate: __, ...devDependencies } } = manifest(app)
   writeFileSync(join(target, 'package.json'), `${JSON.stringify({

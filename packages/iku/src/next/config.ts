@@ -50,10 +50,12 @@ export function withIku(config: NextConfig = {}): NextConfig {
   // Hosts such as these have a page cache of their own.
   const hosted = !!(process.env.VERCEL || process.env.NETLIFY)
   const { images, sources } = imagesOf(config.images)
+  // Next.js keeps cached data from one build to the next, and content may have changed in between. Its other processes get the same value.
+  process.env.IKU_BUILD ??= Date.now().toString(36)
   return {
     ...config, images,
     // Next.js puts this in the build, so `CmsImage` knows which addresses the server will accept.
-    env: { ...config.env, IKU_IMAGE_SOURCES: sources },
+    env: { ...config.env, IKU_IMAGE_SOURCES: sources, IKU_BUILD: process.env.IKU_BUILD },
     ...(!hosted && !config.cacheHandler && { cacheHandler: fileURLToPath(new URL('./cache-handler.js', import.meta.url)) }),
     // Uploaded files have stricter headers of their own.
     headers: async () => [{ source: '/((?!api/cms/media/file).*)', headers: HEADERS }, ...(await config.headers?.() ?? [])],

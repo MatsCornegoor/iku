@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -34,6 +35,16 @@ for (const [template, other, files] of [['blank', 'store', ['content/home.json',
     assert.ok(!spawnSync('grep', ['-rlE', 'Iku Store|My site', '--exclude=.env.example', join(folder, `Bakery-${template}`)], { encoding: 'utf8' }).stdout)
   })
 }
+
+test('has instructions for AI agents, which `next dev` leaves as they are', () => {
+  const { hasCurrentAgentRules, hasCurrentAgentUpgrade } = createRequire(new URL('../../../apps/blank/package.json', import.meta.url))('next/dist/server/lib/generate-agent-files.js')
+  for (const site of ['Bakery-blank', 'Bakery-store']) {
+    assert.match(read(site, 'AGENTS.md'), /^# Working on this website\n/)
+    assert.equal(read(site, 'CLAUDE.md'), '@AGENTS.md\n')
+    assert.ok(hasCurrentAgentRules(join(folder, site)) && hasCurrentAgentUpgrade(join(folder, site)))
+  }
+  assert.doesNotMatch(read('Bakery-blank', 'AGENTS.md'), /scripts\/seed|shop/)
+})
 
 test('takes blank without a terminal, and says how to get the other', () => {
   const { status, stdout } = create('no-choice', '--no-install', '--no-example')
