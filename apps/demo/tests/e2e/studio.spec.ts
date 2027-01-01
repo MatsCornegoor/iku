@@ -576,7 +576,7 @@ test('shows only what can be used', async ({ page }) => {
   await page.getByRole('button', { name: 'More options' }).click()
   await expect(page.getByRole('menuitem')).toHaveText(['Edit with the assistant', 'Open preview', 'View live page', 'Validation', 'Used by', 'History'])
   await page.getByRole('menuitem', { name: 'Edit with the assistant' }).click()
-  await expect(page).toHaveURL(/\/admin\/presentation.*preview=%2Fblog%2Fone-table/)
+  await expect(page).toHaveURL(/\/admin\/presentation\/post-hello,type=post\?preview=%2Fblog%2Fone-table/)
   await expect(page.locator('iframe').contentFrame().getByRole('heading', { name: 'One table for every content type' })).toBeVisible()
 })
 
