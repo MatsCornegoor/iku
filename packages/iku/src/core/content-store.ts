@@ -10,7 +10,7 @@ import { type Change, historyStatements, listVersions, versionContent } from './
 import { indexColumn } from './migrate.js'
 import { SEARCH_VERSION, searchTexts } from './search.js'
 import { groupOf, isTranslated, type Translations } from './translations.js'
-import { assertMayChange, assertMayRemove, type CurrentUser, envelopeSchema, type Marker, type Schema, validateDocument } from './schema/index.js'
+import { assertMayChange, assertMayPublish, assertMayRemove, type CurrentUser, envelopeSchema, type Marker, type Schema, validateDocument } from './schema/index.js'
 
 export type Json = Record<string, any>
 export interface DocumentRecord {
@@ -30,6 +30,16 @@ export interface Backlink { sourceId: string; type: string; title: string; paths
 export interface ImportedDocument { id: string; draft: Json; published: Json | null; createdAt: number; updatedAt: number; publishedAt?: number }
 /** Shape returned to websites: the content plus system fields. */
 export type ContentDocument = Json & { _id: string; _type: string; _createdAt: string; _updatedAt: string; _publishedAt: string | null }
+
+/** How much `expand` may add to one answer. */
+export interface ExpandLimits { /** Parts in one path. */ depth: number; /** References followed, each time they appear. */ references: number; /** Characters of JSON. */ size: number }
+/**
+ * For visitors, who choose the paths themselves. A list of 200 posts with their author, categories and
+ * related posts stays far below this, while documents that refer to each other multiply with every step.
+ */
+export const PUBLIC_EXPAND: ExpandLimits = { depth: 6, references: 5000, size: 5_000_000 }
+/** The fields that `toContent` adds to each document, roughly. */
+const SYSTEM_SIZE = 300
 
 type Who = CurrentUser | string
 const idOf = (who: Who | undefined) => typeof who === 'object' ? who.id : who
@@ -230,6 +240,8 @@ export function createContentStore({ db, schema, indexedFields = [], translation
   async function publish(id: string, rev: string, currentUser?: CurrentUser): Promise<DocumentRecord> {
     const current = await get(id)
     if (current.rev !== rev) return lostRace(id)
+    const root = schema.getDocument(current.type)
+    if (root && currentUser) assertMayPublish(root, current.published, current.draft, currentUser)
     const markers = await validate(id, current.draft, currentUser)
     if (markers.some((m) => m.level === 'error')) {
       throw new AppError(422, 'validation_failed', 'Fix the errors in this document before publishing', { markers })
@@ -237,7 +249,7 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     const nextRev = randomUUID()
     const now = Date.now()
     const slug = slugOf(current.draft)
-    const unique = schema.getDocument(current.type)?.fields.find((f) => f.name === 'slug')?.type.options.unique
+    const unique = root?.fields.find((f) => f.name === 'slug')?.type.options.unique
     const guard = slug && unique !== false
       ? { sql: ` AND NOT EXISTS (SELECT 1 FROM documents o WHERE o.doc_type = ? AND o.published_slug = ? AND o.id <> ?${unique ? ' AND json_extract(o.published_json, ?) IS ?' : ''})`,
           args: [current.type, slug, id, ...(unique ? [`$.${unique}`, current.draft[unique] ?? null] : [])] }
@@ -365,8 +377,9 @@ export function createContentStore({ db, schema, indexedFields = [], translation
   /**
    * Starts a translation as a copy, so the translator can type over it. References move along to
    * documents that already exist in that language. Gives the existing version if there is one.
+   * The copy may hold values that this person cannot change: `publish` decides whether those go online.
    */
-  async function translate(id: string, language: string, userId?: string): Promise<DocumentRecord> {
+  async function translate(id: string, language: string, who?: Who): Promise<DocumentRecord> {
     const source = await get(id)
     if (!isTranslated(translations, source.type)) throw badRequest(`Documents of type "${source.type}" have no translations`)
     if (!translations!.languages.some((l) => l.id === language)) throw badRequest(`"${language}" is not one of the languages of this site`)
@@ -374,6 +387,7 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     const existing = async () => (await inGroups([group])).find((r) => r.draft.language === language)
     const found = await existing()
     if (found) return found
+    if (typeof who === 'object') assertMayRemove(schema.getDocument(source.type), source.draft, who)
 
     const targets = [...(await getMany(extractReferences(source.draft).map((r) => r.target))).values()].filter((r) => isTranslated(translations, r.type) && r.draft.language !== language)
     const versions = (await inGroups(targets.map((r) => groupOf(r.id, r.draft)))).filter((r) => r.draft.language === language)
@@ -382,7 +396,7 @@ export function createContentStore({ db, schema, indexedFields = [], translation
       : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k === '_ref' ? moved.get(v as string) ?? v : move(v)]))
     try {
       // The fixed id keeps two people from starting the same translation twice.
-      return await save(`${group}-${language}`, { ...(move(source.draft) as Json), language, translationGroup: group }, null, { userId })
+      return await save(`${group}-${language}`, { ...(move(source.draft) as Json), language, translationGroup: group }, null, { userId: idOf(who) })
     } catch (error) {
       const other = error instanceof AppError && error.code === 'rev_mismatch' && await existing()
       if (other) return other
@@ -425,24 +439,47 @@ export function createContentStore({ db, schema, indexedFields = [], translation
   /**
    * Query for websites. `expand` replaces references at the given paths with their documents
    * (arrays are walked through, so `sections.author` works). Image and file assets always get a URL.
+   * With `limits`, a request that expands to more than that is refused before it is put together.
    */
-  async function query(options: QueryOptions & { expand?: string[] }): Promise<{ items: ContentDocument[]; total: number }> {
+  async function query({ limits, ...options }: QueryOptions & { expand?: string[]; limits?: ExpandLimits }): Promise<{ items: ContentDocument[]; total: number }> {
     const perspective = options.perspective ?? 'published'
+    const paths = (options.expand ?? []).map((path) => path.split('.'))
+    if (limits && paths.some((path) => path.length > limits.depth)) throw badRequest(`A path in "expand" can have at most ${limits.depth} parts`)
     const { items, total } = await list(options)
     const documents = items.map((record) => toContent(record, perspective))
+    const used = { references: 0, size: 0 }
+    const use = (kind: keyof typeof used, amount: number) => {
+      used[kind] += amount
+      if (limits && used[kind] > limits[kind]) throw badRequest('This "expand" gives too much at once. Use a lower "limit", or fewer and shorter paths')
+    }
+
+    /** What is not shown does not count either: that would tell visitors how large it is. */
+    const open = (id: string, type: string) => !!schema.getDocument(type)?.publicApi && !(options.publicOnly && id.includes('.'))
 
     // Parents before children, so `author.employer` finds the author already expanded.
-    for (const path of [...(options.expand ?? [])].sort((a, b) => a.split('.').length - b.split('.').length)) {
-      const slots = documents.flatMap((doc) => referencesAt(doc, path.split('.')))
+    for (const path of paths.sort((a, b) => a.length - b.length)) {
+      const slots: Slot[] = []
+      // Every place counts: a document that appears twice is one object here, but is written out twice.
+      for (const doc of documents) for (const slot of referencesAt(doc, path)) { use('references', 1); slots.push(slot) }
+      if (limits) {
+        const sizes = await publishedSizes(slots.map((s) => s.ref._ref), open)
+        for (const slot of slots) use('size', sizes.get(slot.ref._ref) ?? 0)
+      }
       const targets = await getMany(slots.map((s) => s.ref._ref))
       for (const slot of slots) {
         const target = targets.get(slot.ref._ref)
-        const visible = target && (perspective === 'draft' || (target.published && schema.getDocument(target.type)?.publicApi && !(options.publicOnly && target.id.includes('.'))))
+        const visible = target && (perspective === 'draft' || (target.published && open(target.id, target.type)))
         slot.replace(visible ? { ...toContent(target, perspective), ...(slot.ref._key && { _key: slot.ref._key }) } : null)
       }
     }
-    await resolveAssets(documents)
+    await resolveAssets(documents, paths.length ? (size) => use('size', size) : undefined)
     return { items: documents, total }
+  }
+
+  /** How long published documents are, without reading them. */
+  async function publishedSizes(ids: string[], open: (id: string, type: string) => boolean): Promise<Map<string, number>> {
+    const { rows } = await db.execute('SELECT id, doc_type, length(published_json) AS size FROM documents WHERE published_json IS NOT NULL AND id IN (SELECT value FROM json_each(?))', [JSON.stringify([...new Set(ids)])])
+    return new Map(rows.filter((r) => open(String(r.id), String(r.doc_type))).map((r) => [String(r.id), Number(r.size) + SYSTEM_SIZE]))
   }
 
   /** Documents that fit at least one of the scopes, as websites see them, in a fixed order. */
@@ -457,7 +494,7 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     return rows.map((row) => ({ ...toContent(toRecord(row), perspective), _rev: String(row.rev) }))
   }
 
-  async function resolveAssets(value: unknown): Promise<void> {
+  async function resolveAssets(value: unknown, use?: (size: number) => void): Promise<void> {
     const holders: Json[] = []
     const walk = (node: unknown) => {
       if (Array.isArray(node)) node.forEach(walk)
@@ -471,6 +508,10 @@ export function createContentStore({ db, schema, indexedFields = [], translation
     if (!ids.length) return
     const { rows } = await db.execute(`SELECT * FROM media_assets WHERE id IN (${ids.map(() => '?').join(', ')})`, ids)
     const assets = new Map(rows.map((r) => [String(r.id), r]))
+    if (use) {
+      const sizes = new Map(rows.map((r) => [String(r.id), JSON.stringify([r.public_url, r.mime_type]).length + String(r.meta_json ?? '').length]))
+      for (const holder of holders) use(sizes.get(holder.asset._ref) ?? 0)
+    }
     for (const holder of holders) {
       const row = assets.get(holder.asset._ref)
       if (row) holder.asset = { ...holder.asset, url: row.public_url, mimeType: row.mime_type, size: row.size_bytes, ...JSON.parse(String(row.meta_json ?? '{}')) }
@@ -484,14 +525,16 @@ export function createContentStore({ db, schema, indexedFields = [], translation
 }
 export type ContentStore = ReturnType<typeof createContentStore>
 
-function referencesAt(root: Json, path: string[]): { ref: Json; replace: (value: unknown) => void }[] {
+interface Slot { ref: Json; replace: (value: unknown) => void }
+/** One at a time, so that counting them can stop halfway. */
+function* referencesAt(root: Json, path: string[]): Generator<Slot> {
   const [head, ...rest] = path
   const child = root?.[head]
-  const visit = (value: unknown, replace: (v: unknown) => void): ReturnType<typeof referencesAt> => {
-    if (Array.isArray(value)) return value.flatMap((item, i) => visit(item, (v) => { value[i] = v }))
-    if (!isObject(value)) return []
-    if (rest.length) return referencesAt(value, rest)
-    return typeof value._ref === 'string' ? [{ ref: value, replace }] : []
+  function* visit(value: unknown, replace: (v: unknown) => void): Generator<Slot> {
+    if (Array.isArray(value)) for (const [i, item] of value.entries()) yield* visit(item, (v) => { value[i] = v })
+    else if (!isObject(value)) return
+    else if (rest.length) yield* referencesAt(value, rest)
+    else if (typeof value._ref === 'string') yield { ref: value, replace }
   }
-  return visit(child, (v) => { root[head] = v })
+  yield* visit(child, (v) => { root[head] = v })
 }

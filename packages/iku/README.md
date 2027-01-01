@@ -56,7 +56,8 @@ defineType({
 
 - **Field types:** string, text, number, boolean, date, datetime, url, email, slug, geopoint, image, file, reference, object, array, block (rich text), and your own named types.
 - **Per field:** `validation`, `initialValue`, `hidden`, `readOnly`, `group`, `fieldset`, and `components` to replace or wrap its `input`, `field`, `item` or `preview`.
-- **Who may change what:** `readOnly: ({ currentUser }) => currentUser?.role !== 'admin'` keeps editors from changing a field, or a whole type. The API checks this too, also for the assistant and MCP. With `hidden`, such a rule also protects the field, but editors can still read it through the API.
+- **Who may change what:** `readOnly: ({ currentUser }) => currentUser?.role !== 'admin'` keeps editors from changing a field, or a whole type. The API checks this too, also for the assistant and MCP. Publishing counts as changing: what an admin changed in such a field waits in the draft until an admin publishes it. With `hidden`, such a rule also keeps editors from changing the field.
+- **`hidden` does not keep anything secret.** It only leaves a field out of the form. Editors can read its value through the API, and once published **anyone can**, through the [public API](#reading-content), unless the type has `publicApi: false`.
 - **Validation** runs while typing and again on the server before publishing. Drafts may be incomplete.
 - **`indexedFields`** in the config adds a virtual column and index for fields you filter or sort on.
 - **`routes`** says where documents live on the site: `{ page: '', post: 'blog' }`.
@@ -352,7 +353,11 @@ GET /api/cms/content/post?search=small+sites
 
 `search` finds documents with all the words, or parts of them, in any field. Capitals and accents make no difference. Matches in the title come first, unless you give an `order`. It also works in `fetchContent({ type, search })`.
 
-Filter operators: `eq ne gt gte lt lte in contains match defined`. Every document type is readable here once published; set `publicApi: false` on a type to keep it out. **Do this for anything personal, such as form submissions.** Documents with a dot in their id are never public: not here, and not through `fetchContent`, unless you pass `publicOnly: false` to its JSON form.
+Filter operators: `eq ne gt gte lt lte in contains match defined`.
+
+`expand` puts referenced documents in place of references. Here, a path can have 6 parts, such as `sections.button.page`, and one answer can follow 5,000 references and add 5 million characters. Asking for more gives a `400`. `fetchContent` has no such limits, so do not pass it an `expand` from the address of a page.
+
+Every document type is readable here once published, with all its fields, `hidden` ones too; set `publicApi: false` on a type to keep it out. **Do this for anything personal, such as form submissions.** Documents with a dot in their id are never public: not here, and not through `fetchContent`, unless you pass `publicOnly: false` to its JSON form.
 
 ## Moving from Sanity
 
@@ -416,6 +421,7 @@ MEDIA_DIR=./data/media
 
 # --- App ---
 # Public address of the site. Used for the upload CORS rule and for the same-origin check behind a proxy.
+# Without it, that check believes the X-Forwarded-Host header.
 SITE_URL=
 # Header with the visitor's address, for example x-forwarded-for. See "Accounts and signing in".
 CLIENT_IP_HEADER=

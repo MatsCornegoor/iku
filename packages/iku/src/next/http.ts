@@ -67,7 +67,9 @@ export async function respond(getCms: GetCms, request: NextRequest, access: Acce
 function assertSameOrigin(request: NextRequest) {
   const origin = request.headers.get('origin')
   if (!origin) return
-  const allowed = [request.headers.get('host'), request.headers.get('x-forwarded-host'), process.env.SITE_URL && URL.parse(process.env.SITE_URL)?.host]
+  // Without SITE_URL, only the proxy in front knows the public address.
+  const site = process.env.SITE_URL?.trim()
+  const allowed = [request.headers.get('host'), site ? URL.parse(site)?.host : request.headers.get('x-forwarded-host')]
   const host = URL.parse(origin)?.host
   if (!host || !allowed.includes(host)) throw new AppError(403, 'bad_origin', 'Request blocked: it came from another site')
 }

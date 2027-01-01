@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { NextRequest } from 'next/server'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { init } from '@/cli/init'
 import { readSanity } from '@/cli/sanity'
 import { createAuth, type Session } from '@/core/auth'
@@ -13,6 +13,7 @@ import { withIku } from '@/next/config'
 import { createHandlers } from '@/next/handlers'
 import { SESSION_COOKIE } from '@/next/http'
 import { createBudget } from '@/server/budget'
+import { assistantTools } from '@/server/assistant'
 import { type Cms, createCms } from '@/server/cms'
 import { tempDir, testDb } from './helpers'
 
@@ -20,7 +21,7 @@ vi.mock('next/headers', () => ({ draftMode: async () => ({ enable() {}, disable(
 
 let cms: Cms
 let token: string
-const config = defineConfig({ title: 'T', types: [{ name: 'note', type: 'document', fields: [{ name: 'title', type: 'string' }] }] as any })
+const config = defineConfig({ title: 'T', types: [{ name: 'note', type: 'document', fields: [{ name: 'title', type: 'string' }] }, { name: 'product', type: 'document', fields: [{ name: 'title', type: 'string' }, { name: 'slug', type: 'slug' }, { name: 'related', type: 'array', of: [{ type: 'reference', to: [{ type: 'product' }] }] }, { name: 'images', type: 'array', of: [{ type: 'image' }] }] }] as any })
 beforeAll(async () => {
   cms = await createCms(config, { db: await testDb(), env: readEnv({ CLIENT_IP_HEADER: 'x-forwarded-for' }) })
   await cms.auth.createUser({ email: 'ann@example.com', name: 'Ann', role: 'editor', password: 'correct horse' })
@@ -54,6 +55,81 @@ describe('requests', () => {
     expect((await send('content/note?order=constructor')).status).toBe(200)
     expect((await send('documents/x/versions/abc')).status).toBe(404)
     expect((await send(`content/note?filter=${encodeURIComponent(JSON.stringify(Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`f${i}`, 1]))))}`)).status).toBe(400)
+  })
+})
+
+describe('a forwarded host', () => {
+  afterEach(() => { vi.unstubAllEnvs() })
+  const from = (origin: string, forwarded: string) => send('groq', { method: 'POST', headers: { host: 'internal:3000', origin, 'x-forwarded-host': forwarded }, body: '{"query":"1"}' }).then((r) => r.status)
+  it('counts without SITE_URL, for a proxy that changes the host', async () => {
+    vi.stubEnv('SITE_URL', '')
+    expect(await from('https://example.com', 'example.com')).toBe(200)
+    expect(await from('https://evil.example', 'example.com')).toBe(403)
+  })
+  it('does not count with it', async () => {
+    vi.stubEnv('SITE_URL', 'https://example.com')
+    expect(await from('https://example.com', 'other.example')).toBe(200)
+    expect(await from('http://internal:3000', 'other.example')).toBe(200)
+    expect(await from('https://evil.example', 'evil.example')).toBe(403)
+  })
+})
+
+describe('expand for visitors', () => {
+  const add = (prefix: string, count: number, more: object = {}) => cms.content.importMany(Array.from({ length: count }, (_, i) => {
+    const draft = { _type: 'product', title: prefix, slug: { _type: 'slug', current: `${prefix}${i}` }, related: Array.from({ length: count }, (_, n) => ({ _type: 'reference', _key: `k${n}`, _ref: `${prefix}${n}` })), ...more }
+    return { id: `${prefix}${i}`, draft, published: draft, createdAt: 1, updatedAt: 1 }
+  }))
+  const levels = (n: number) => Array.from({ length: n }, (_, i) => Array(i + 1).fill('related').join('.'))
+  const get = async (path: string, expand: string[]) => { const r = await send(`content/product${path}expand=${expand}`); return { status: r.status, body: await r.json() } }
+  const mine = (prefix: string) => `?filter=${encodeURIComponent(JSON.stringify({ title: prefix }))}&`
+
+  it('follows documents that refer to each other', async () => {
+    await add('loop', 2)
+    const { status, body } = await get('/loop0?', levels(6))
+    expect(status).toBe(200)
+    let at = body
+    for (let i = 0; i < 6; i++) { expect(at.related.map((d: any) => d._id)).toEqual(['loop0', 'loop1']); at = at.related[1] }
+    expect(at.related[0]).toMatchObject({ _ref: 'loop0' })
+  })
+  it('refuses long paths', async () => {
+    const { status, body } = await get('/loop0?', levels(7))
+    expect(status).toBe(400)
+    expect(body.error.message).toContain('at most 6 parts')
+  })
+  it('counts every place where a document appears, and the length of the list', async () => {
+    await add('many', 8)
+    expect((await get('/many0?', levels(4))).status).toBe(200)
+    expect((await get('/many0?', levels(5))).status).toBe(400)
+    expect((await get(mine('many'), levels(3))).status).toBe(200)
+    expect((await get(mine('many'), levels(4))).status).toBe(400)
+  })
+  it('refuses large documents before reading them', async () => {
+    await add('big', 4, { text: 'x'.repeat(400_000) })
+    expect((await get('/big0?', levels(1))).status).toBe(200)
+    const read = vi.spyOn(cms.db, 'execute')
+    expect((await get('/big0?', levels(2))).status).toBe(400)
+    // Once for the first level, and not for the second.
+    expect(read.mock.calls.filter(([sql]) => sql.startsWith('SELECT * FROM documents WHERE id IN'))).toHaveLength(1)
+    read.mockRestore()
+  })
+  it('counts what is known about files', async () => {
+    await cms.db.execute('INSERT INTO media_assets (id, storage_key, public_url, mime_type, size_bytes, meta_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', ['pic', 'pic', '/pic.png', 'image/png', 1, JSON.stringify({ description: 'x'.repeat(2000) }), 1])
+    await add('pics', 8, { images: Array.from({ length: 40 }, (_, i) => ({ _type: 'image', _key: `i${i}`, asset: { _type: 'reference', _ref: 'pic' } })) })
+    expect((await get('/pics0?', levels(1))).status).toBe(200)
+    expect((await get(mine('pics'), levels(1))).status).toBe(400)
+    // Nothing changes for a list as it is.
+    expect((await get(mine('pics'), [])).status).toBe(200)
+  })
+  it('does not count what it does not show', async () => {
+    const draft = { _type: 'product', title: 'x', text: 'x'.repeat(900_000) }
+    await cms.content.importMany([{ id: 'private.big', draft, published: draft, createdAt: 1, updatedAt: 1 }])
+    const related = Array.from({ length: 8 }, (_, i) => ({ _type: 'reference', _key: `k${i}`, _ref: 'private.big' }))
+    await add('shy', 1, { related })
+    const { status, body } = await get('/shy0?', levels(1))
+    expect([status, body.related]).toEqual([200, Array(8).fill(null)])
+  })
+  it('leaves the code of a site alone', async () => {
+    expect((await cms.content.query({ type: 'product', filter: { slug: 'many0' }, expand: levels(5) })).items).toHaveLength(1)
   })
 })
 
@@ -131,11 +207,14 @@ describe('rules for who may change something', () => {
       { name: 'code', type: 'string', readOnly: true }, { name: 'locked', type: 'boolean' }, { name: 'text', type: 'string', readOnly: ({ document }: any) => document.locked },
       { name: 'kind', type: 'string' }, { name: 'url', type: 'string', hidden: ({ parent }: any) => parent?.kind !== 'url' },
       { name: 'rows', type: 'array', of: [{ type: 'object', name: 'row', fields: [{ name: 'label', type: 'string' }, { name: 'fee', type: 'number', readOnly: admins }] }] },
+      { name: 'body', type: 'array', of: [{ type: 'block', of: [{ type: 'object', name: 'offer', fields: [{ name: 'label', type: 'string' }, { name: 'fee', type: 'number', readOnly: admins }] }], marks: { annotations: [{ name: 'link', type: 'object', fields: [{ name: 'href', type: 'url' }, { name: 'partner', type: 'string', readOnly: admins }] }] } }] },
     ] },
     { name: 'law', type: 'document', readOnly: admins, fields: [{ name: 'title', type: 'string' }] },
-  ] as any })
+    { name: 'memo', type: 'document', hidden: admins, initialValue: () => ({ title: 'x' }), fields: [{ name: 'title', type: 'string' }] },
+  ] as any, translations: { languages: [{ id: 'en', title: 'English' }, { id: 'nl', title: 'Nederlands' }], types: ['note', 'law'] } })
+  let all: Cms
   let store: Cms['content']
-  beforeAll(async () => { store = (await createCms(rules, { db: await testDb(), env: readEnv({}) })).content })
+  beforeAll(async () => { all = await createCms(rules, { db: await testDb(), env: readEnv({}) }); store = all.content })
   const refused = { status: 403, code: 'read_only' }
 
   it('holds an editor to them, and not an admin', async () => {
@@ -163,6 +242,78 @@ describe('rules for who may change something', () => {
     await expect(store.save('l2', { _type: 'law', title: 'y' }, rev, { user: ann })).rejects.toMatchObject(refused)
     await expect(store.remove('l2', ann)).rejects.toMatchObject(refused)
     await store.remove('l2', boss)
+    // Also when it is hidden, and when its initial value is calculated.
+    await expect(store.save('m1', { _type: 'memo', title: 'x' }, null, { user: ann })).rejects.toMatchObject(refused)
+    const memo = await store.save('m2', { _type: 'memo', title: 'x' }, null, { user: boss })
+    await expect(store.publish('m2', memo.rev, ann)).rejects.toMatchObject(refused)
+    await expect(store.remove('m2', ann)).rejects.toMatchObject(refused)
+  })
+  it('covers objects and links in rich text', async () => {
+    const body = (fee: number, partner: string, label = 'x') => [{ _type: 'block', _key: 'b', children: [{ _type: 'offer', _key: 'o', label, fee }, { _type: 'span', _key: 's', text: 'a', marks: ['l'] }], markDefs: [{ _type: 'link', _key: 'l', href: 'https://example.com', partner }] }]
+    const { rev } = await store.save('rich', { _type: 'note', price: 5, body: body(1, 'A') }, null, { user: boss })
+    for (const changed of [body(2, 'A'), body(1, 'B')]) await expect(store.save('rich', { _type: 'note', price: 5, body: changed }, rev, { user: ann })).rejects.toMatchObject(refused)
+    await store.save('rich', { _type: 'note', price: 5, body: body(1, 'A', 'y') }, rev, { user: ann })
+  })
+
+  describe('when publishing', () => {
+    it('leaves the change of an admin to an admin', async () => {
+      const base = { _type: 'note', title: 'One', price: 5, rows: [{ _key: 'r', _type: 'row', label: 'x', fee: 1 }] }
+      let { rev } = await store.publish('p1', (await store.save('p1', base, null, { user: boss })).rev, boss)
+      for (const [change, field] of [[{ price: 6 }, 'Price'], [{ internal: 'x' }, 'Internal'], [{ rows: [{ ...base.rows[0], fee: 2 }] }, 'Fee']] as const) {
+        ;({ rev } = await store.save('p1', { ...base, ...change }, rev, { user: boss }))
+        // Also after a change of their own on top of it.
+        ;({ rev } = await store.save('p1', { ...base, ...change, title: 'Two' }, rev, { user: ann }))
+        await expect(store.publish('p1', rev, ann)).rejects.toMatchObject({ ...refused, message: `An admin has to publish this, because "${field}" was changed` })
+      }
+      expect((await store.get('p1')).published).toMatchObject({ title: 'One', price: 5 })
+      expect((await store.publish('p1', rev, boss)).published).toMatchObject({ title: 'Two', rows: [{ fee: 2 }] })
+    })
+    it('allows what an editor may change, and a new document with its initial values', async () => {
+      const { rev } = await store.publish('p2', (await store.save('p2', { _type: 'note', title: 'a', price: 5 }, null, { user: ann })).rev, ann)
+      await store.publish('p2', (await store.save('p2', { _type: 'note', title: 'b', price: 5 }, rev, { user: ann })).rev, ann)
+      await expect(store.publish('p3', (await store.save('p3', { _type: 'note', price: 9 }, null, { user: boss })).rev, ann)).rejects.toMatchObject(refused)
+    })
+    it('allows a field that a plugin filled in, also again', async () => {
+      let { rev } = await store.publish('p4', (await store.save('p4', { _type: 'note', price: 5, code: 'A' }, null, { user: ann })).rev, ann)
+      // Written by a script, as nobody can change it in the form.
+      for (const [code, who] of [['B', ann], ['C', boss]] as const) ({ rev } = await store.publish('p4', (await store.save('p4', { _type: 'note', price: 5, code }, rev)).rev, who))
+    })
+    it('allows a text from before the document was locked', async () => {
+      const locked = { _type: 'note', price: 5, locked: true }
+      let { rev } = await store.publish('p5', (await store.save('p5', { ...locked, text: 'a' }, null, { user: ann })).rev, ann)
+      for (const [text, who] of [['b', ann], ['c', boss]] as const) {
+        ;({ rev } = await store.save('p5', { ...locked, locked: false, text: (await store.get('p5')).draft.text }, rev, { user: who }))
+        ;({ rev } = await store.save('p5', { ...locked, text }, rev, { user: who }))
+        ;({ rev } = await store.publish('p5', rev, who))
+      }
+    })
+    it('covers whole documents', async () => {
+      let { rev } = await store.save('l3', { _type: 'law', title: 'x' }, null, { user: boss })
+      await expect(store.publish('l3', rev, ann)).rejects.toMatchObject({ ...refused, message: 'An admin has to publish this document' })
+      ;({ rev } = await store.publish('l3', rev, boss))
+      ;({ rev } = await store.save('l3', { _type: 'law', title: 'y' }, rev, { user: boss }))
+      await expect(store.publish('l3', rev, ann)).rejects.toMatchObject(refused)
+    })
+  })
+
+  it('makes no translation of a document that is closed, and gives the one that exists', async () => {
+    await store.save('l4', { _type: 'law', title: 'x' }, null, { user: boss })
+    await expect(store.translate('l4', 'nl', ann)).rejects.toMatchObject(refused)
+    const tool = (assistantTools(all, ann) as any).start_translation
+    expect(await tool.execute({ id: 'l4', language: 'nl' }, {})).toEqual({ error: 'You cannot change this document' })
+    expect(await store.find('l4-nl')).toBeNull()
+    await store.translate('l4', 'nl', boss)
+    expect((await store.translate('l4', 'nl', ann)).id).toBe('l4-nl')
+  })
+  it('lets an editor translate what an admin filled in, and an admin publish it', async () => {
+    const user = await all.auth.createUser({ email: 'eve@example.com', name: 'Eve', role: 'editor', password: 'correct horse' })
+    await store.save('t', { _type: 'note', title: 'x', price: 9 }, null, { user: boss })
+    const copy = await store.translate('t', 'nl', user)
+    expect(copy.draft).toMatchObject({ price: 9, language: 'nl' })
+    expect((await store.versions(copy.id))[0].user).toEqual({ id: user.id, name: 'Eve' })
+    const { rev } = await store.save(copy.id, { ...copy.draft, title: 'y' }, copy.rev, { user })
+    await expect(store.publish(copy.id, rev, user)).rejects.toMatchObject({ ...refused, message: 'An admin has to publish this, because "Price" was changed' })
+    await store.publish(copy.id, rev, boss)
   })
 })
 
