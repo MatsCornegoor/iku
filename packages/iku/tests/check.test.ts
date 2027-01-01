@@ -62,6 +62,43 @@ describe('project files', () => {
   })
 })
 
+describe('search engines', () => {
+  it('misses the sitemap only when seo() is on', async () => {
+    const directory = tempDir()
+    mkdirSync(join(directory, 'app'))
+    await init(directory)
+    expect(checkFiles(directory)).toEqual([])
+    expect(checkFiles(directory, ['seo'])).toMatchObject([{ level: 'warning', message: 'The plugin seo() is on, but there is no sitemap' }])
+    write(directory, { 'app/sitemap.ts': '' })
+    expect(checkFiles(directory, ['seo'])).toEqual([])
+  })
+
+  it('warns about SITE_URL when it is wrong, or missing at a remote database', async () => {
+    const directory = tempDir()
+    const index = JSON.stringify(join(import.meta.dirname, '../src/index.ts')), plugin = JSON.stringify(join(import.meta.dirname, '../src/plugins/seo/index.ts'))
+    write(directory, { 'package.json': '{}', 'app/sitemap.ts': '', 'iku.config.ts': `import { defineConfig } from ${index}\nimport { seo } from ${plugin}\nexport default defineConfig({ title: 'x', routes: { page: '' }, plugins: [seo()], types: [{ name: 'page', type: 'document', fields: [{ name: 'title', type: 'string' }, { name: 'slug', type: 'slug' }] }] })` })
+    const about = async (siteUrl: string, database: string) => {
+      vi.stubEnv('SITE_URL', siteUrl)
+      vi.stubEnv('LIBSQL_URL', database)
+      let text = ''
+      const spy = vi.spyOn(console, 'log').mockImplementation((line) => { text += line })
+      await check({ config: join(directory, 'iku.config.ts'), skipPages: true, json: true })
+      spy.mockRestore()
+      const { warnings, tips, target } = JSON.parse(text)
+      expect(target).toBeDefined()
+      return [...warnings.map((w: any) => w.message), ...tips].filter((m: string) => m.includes('SITE_URL'))
+    }
+    try {
+      const local = `file:${join(directory, 'none.db')}`
+      expect(await about('https://example.com', local)).toEqual([])
+      expect(await about('', local)).toEqual([expect.stringMatching(/^Set SITE_URL where the site will run/)])
+      expect(await about('example.com', local)).toEqual(['SITE_URL is "example.com", which is not a full address, so there is no sitemap'])
+      // Nothing listens there.
+      expect(await about('', 'http://127.0.0.1:1')).toEqual(['SITE_URL is not set, so there is no sitemap'])
+    } finally { vi.unstubAllEnvs() }
+  }, 30_000)
+})
+
 describe('routes', () => {
   it('gives every published document its address', async () => {
     const { problems, pages } = await routesOf([record('home', 'page', 'home'), record('a', 'post', 'a'), record('draft', 'post', 'a', {}, false), record('ann', 'author', undefined), record('secret.x', 'page', 'x')])

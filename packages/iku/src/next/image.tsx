@@ -36,7 +36,7 @@ export const scaleSizes = (sizes: string, scale: number) => split(sizes, /,/).ma
 }).join(', ')
 
 /** Whether Next.js can make smaller versions of this file. `withIku` lists the addresses it may read. */
-function resizable(url: string, size: unknown): boolean {
+export function resizable(url: string, size: unknown): boolean {
   // Vector images need no other size, and animations and the rest come back unchanged. Next.js reads files up to 50 MB.
   if (/\.(svg|gif|ico|heic|tiff)$/i.test(url) || Number(size) > 50_000_000) return false
   const sources = process.env.IKU_IMAGE_SOURCES?.split(' ') ?? []

@@ -40,7 +40,7 @@ const isNothing = (value: any) => value == null || (Array.isArray(value) ? !valu
  * Cached until something is published, or the site is built again. Empty answers are not kept: visitors can make up
  * addresses without end. `next dev` always reads: commands such as `content:apply` cannot clear its cache.
  */
-function cached<A extends unknown[], T>(read: (...args: A) => Promise<T>, name: string, tags: string[] = []): (...args: A) => Promise<T> {
+export function cached<A extends unknown[], T>(read: (...args: A) => Promise<T>, name: string, tags: string[] = []): (...args: A) => Promise<T> {
   // Only an error keeps `unstable_cache` from storing the answer.
   const stored = unstable_cache(async (...args: A) => {
     const answer = await read(...args)

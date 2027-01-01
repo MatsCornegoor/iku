@@ -152,7 +152,7 @@ describe('withIku for images', () => {
       remotePatterns: [own, { protocol: 'https', hostname: 'media.example.com', port: '', pathname: '/files/**', search: '' }],
     })
     expect(images('http://media.example.com:8080').remotePatterns).toEqual([{ protocol: 'http', hostname: 'media.example.com', port: '8080', pathname: '/**', search: '' }])
-    expect(images('https://media.example.com', { images: { localPatterns: [{ pathname: '/img/**' }] } }).localPatterns).toEqual([{ pathname: '/img/**' }, { pathname: '/api/cms/media/file/**', search: '' }])
+    expect(images('https://media.example.com', { images: { localPatterns: [{ pathname: '/img/**' }] } }).localPatterns).toEqual([{ pathname: '/img/**' }, { pathname: '/api/cms/media/file/**', search: '' }, { pathname: '/api/cms/plugins/seo/image/**', search: '' }])
   })
   it('allows no other site when the address is not known or not public', () => {
     for (const url of [undefined, '', 'media.example.com', 'ftp://x.test', 'http://localhost:7070/b', 'http://192.168.1.4', 'http://[::1]/b']) expect(images(url), url).toEqual({ remotePatterns: [], sources: '' })

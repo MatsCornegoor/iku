@@ -245,6 +245,7 @@ export type Seo = {
     hotspot?: ImageHotspot
     crop?: ImageCrop
   }
+  noIndex?: boolean
 }
 
 export type CallToAction = {

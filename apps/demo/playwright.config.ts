@@ -13,7 +13,7 @@ const external = process.env.E2E_BASE_URL
 
 // The first server talks to a stand-in for Claude, on a port 300 higher.
 const claude = `http://localhost:${port + 300}`
-// The second server runs in developer mode and asks for sign-in codes, on a port 100 higher.
+// The second server has no SITE_URL, runs in developer mode and asks for sign-in codes, on a port 100 higher.
 const outbox = `http://localhost:${port + 200}`
 const server = (port: number, data: string, env: Record<string, string> = {}) => ({
   command: `rm -rf "${data}" && mkdir -p "${data}" && cp -R .next/standalone "${data}/app" && pnpm -s run seed && pnpm -s run cms user:create --email admin@example.com --name Ada && node "${data}/app/apps/demo/server.js"`,
@@ -32,5 +32,5 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: { baseURL: external ?? `http://localhost:${port}`, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
-  webServer: external ? undefined : [server(port, data, { ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: claude }), { command: 'node tests/e2e/claude.mjs', url: claude, reuseExistingServer: false, env: { PORT: String(port + 300) } }, server(port + 100, `${data}-dev`, { IKU_DEV: '1', RESEND_API_KEY: 'test', EMAIL_FROM: 'Iku <iku@example.com>', RESEND_BASE_URL: outbox }), { command: 'node tests/e2e/outbox.mjs', url: outbox, reuseExistingServer: false, env: { PORT: String(port + 200) } }],
+  webServer: external ? undefined : [server(port, data, { SITE_URL: `http://localhost:${port}`, ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: claude }), { command: 'node tests/e2e/claude.mjs', url: claude, reuseExistingServer: false, env: { PORT: String(port + 300) } }, server(port + 100, `${data}-dev`, { IKU_DEV: '1', RESEND_API_KEY: 'test', EMAIL_FROM: 'Iku <iku@example.com>', RESEND_BASE_URL: outbox }), { command: 'node tests/e2e/outbox.mjs', url: outbox, reuseExistingServer: false, env: { PORT: String(port + 200) } }],
 })

@@ -125,7 +125,7 @@ export async function check(options: CheckOptions): Promise<number> {
       files.push({ level: 'error', check: 'project', where: none ? undefined : relative(process.cwd(), findConfigOr(options.config)), message: none ? messageOf(error) : `The config does not load: ${messageOf(error)}`, fix: none ? 'Run this in the folder of your site, or `npx iku-cms init` to add Iku to it' : 'Correct this first: without it, nothing else can be checked' })
     }
     if (config) {
-      const missing = checkFiles(root)
+      const missing = checkFiles(root, config.plugins.map((p) => p.name))
       files.push(...missing)
     }
 
@@ -138,6 +138,12 @@ export async function check(options: CheckOptions): Promise<number> {
         env = readEnv()
         target = targetOf(env)
         say([...describeTarget(target), ''].join('\n'))
+        if (config.plugins.some((p) => p.name === 'seo') && !/^https?:$/.test(URL.parse(env.SITE_URL ?? '')?.protocol ?? '')) {
+          const message = env.SITE_URL ? `SITE_URL is "${env.SITE_URL}", which is not a full address, so there is no sitemap` : 'SITE_URL is not set, so there is no sitemap'
+          // On your own computer that is normal.
+          if (env.SITE_URL || target.database.remote) setup.push({ level: 'warning', check: 'setup', message, fix: 'Set it to the full address of the site, such as https://example.com' })
+          else tips.push('Set SITE_URL where the site will run, such as https://example.com. Without it, search engines get no sitemap')
+        }
         opened = await Promise.race([openForReading(config, env), new Promise<never>((_, fail) => setTimeout(() => fail(new Error(`no answer within ${DATABASE_MS / 1000} seconds`)), DATABASE_MS).unref())])
         close = opened.close
         if (opened.missing) setup.push({ level: 'warning', check: 'setup', where: target.database.place, message: 'There is no database here yet, so there is no content to check', fix: 'Fill the site with `npx iku-cms content:apply`, or start it once. Is there content somewhere else? Then correct LIBSQL_URL' })

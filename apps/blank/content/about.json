@@ -13,5 +13,5 @@
       ]
     }
   ],
-  "description": "Who we are and how we work."
+  "seo": { "_type": "seo", "description": "Who we are and how we work." }
 }

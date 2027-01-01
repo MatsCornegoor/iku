@@ -38,6 +38,9 @@
   "publishConfig": {
     "access": "public"
   },
+  "browser": {
+    "./dist/plugins/seo/server.js": false
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -70,6 +73,14 @@
     "./plugins/redirects": {
       "types": "./dist/plugins/redirects/index.d.ts",
       "default": "./dist/plugins/redirects/index.js"
+    },
+    "./plugins/seo": {
+      "types": "./dist/plugins/seo/index.d.ts",
+      "default": "./dist/plugins/seo/index.js"
+    },
+    "./plugins/seo/site": {
+      "types": "./dist/plugins/seo/site.d.ts",
+      "default": "./dist/plugins/seo/site.js"
     },
     "./ui/*": {
       "types": "./dist/ui/*.d.ts",

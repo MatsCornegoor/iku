@@ -55,7 +55,7 @@ const documents: Example[] = [
   ['category-notes', { _type: 'category', title: 'Notes', description: 'How Iku works, and why.' }],
   ['post-hello', {
     _type: 'post', title: 'One table for every content type', slug: slug('one-table'), excerpt: 'Why a new field never needs a migration here.', featured: true, cover: image('journal-1'),
-    publishedAt: '2026-12-01T09:00:00.000Z', author: ref('author-robin'), categories: keyed([ref('category-guides')]), tags: ['sqlite', 'json'],
+    publishedAt: '2026-12-01T09:00:00.000Z', author: ref('author-robin'), categories: keyed([ref('category-guides')]), tags: ['sqlite', 'json'], seo: { _type: 'seo', title: 'JSON in SQLite, without migrations | Iku Store' },
     body: [text('Documents are stored as JSON.'), text('What gets indexed', 'h2'), text('Only the fields you query on become virtual columns.')],
   }],
   ['post-claude', {
@@ -80,9 +80,10 @@ const documents: Example[] = [
       { _type: 'featuredProducts', _key: randomKey(), heading: 'Good company', products: keyed(['figure', 'mug', 'cap', 'notebook', 'stickers'].map((name) => ref(`product-${name}`))), button: { label: 'See everything', target: 'page', page: ref('page-shop') } },
       { _type: 'latestPosts', _key: randomKey(), heading: 'From the journal', count: 2 },
     ],
+    seo: { _type: 'seo', title: 'Iku Store | Small things that look back', description: 'Mugs, hats and paper, all made of three layers and two eyes. Come in and have a look: they are already looking at you.', image: { ...image('hero'), hotspot: { x: 0.435, y: 0.5 } } },
   }],
-  ['page-shop', { _type: 'page', title: 'Shop', slug: slug('shop'), sections: [{ _type: 'productList', _key: randomKey(), heading: 'The whole shelf' }], seo: { _type: 'seo', description: 'Eight things with a face.' } }],
-  ['page-journal', { _type: 'page', title: 'Journal', slug: slug('blog'), sections: [{ _type: 'latestPosts', _key: randomKey(), heading: 'Journal', count: 12 }], seo: { _type: 'seo', description: 'Notes and guides about small websites.' } }],
+  ['page-shop', { _type: 'page', title: 'Shop', slug: slug('shop'), sections: [{ _type: 'productList', _key: randomKey(), heading: 'The whole shelf' }], seo: { _type: 'seo', description: 'Eight things with a face: a little figure, a mug, notebooks, a bag, hats, a print and stickers.', image: image('figure-ink') } }],
+  ['page-journal', { _type: 'page', title: 'Journal', slug: slug('blog'), sections: [{ _type: 'latestPosts', _key: randomKey(), heading: 'Journal', count: 12 }], seo: { _type: 'seo', description: 'Notes and guides about small websites, and about the CMS behind this one.', image: image('journal-3') } }],
   ['page-about', { _type: 'page', title: 'About', slug: slug('about'), sections: [{ _type: 'textSection', _key: randomKey(), body: [text('About this shop', 'h1'), text('Iku Store is the example site of Iku, a small CMS for Next.js. The products do not exist, and you cannot order them.'), { ...image('journal-2'), _key: randomKey() }, text('Everything you see is content. Change a price, add a product or move a section in the studio, and it is on the site as soon as you publish.')] }] }],
   ['form-contact', {
     _type: 'form', title: 'Contact', button: 'Send', success: 'Thank you! Iku is looking at your message right now.', recipients: [],
@@ -93,7 +94,7 @@ const documents: Example[] = [
       { _type: 'question', _key: 'message', label: 'Message', type: 'long', required: true },
     ],
   }],
-  ['page-contact', { _type: 'page', title: 'Contact', slug: slug('contact'), sections: [{ _type: 'contactForm', _key: randomKey(), heading: 'Say something', intro: 'Questions, ideas, or just a hello. This is an example, so nobody will answer, but you can read your message in the studio.', form: ref('form-contact') }], seo: { _type: 'seo', description: 'Send us a message.' } }],
+  ['page-contact', { _type: 'page', title: 'Contact', slug: slug('contact'), sections: [{ _type: 'contactForm', _key: randomKey(), heading: 'Say something', intro: 'Questions, ideas, or just a hello. This is an example, so nobody will answer, but you can read your message in the studio.', form: ref('form-contact') }], seo: { _type: 'seo', description: 'A question, an idea, or just a hello? Send a message and see how a form works in Iku.' } }],
   ['siteSettings', {
     _type: 'siteSettings', title: 'Iku Store', description: 'The example shop of Iku, a small CMS for Next.js. Nothing here is for sale.',
     navigation: [['Shop', 'page-shop'], ['Journal', 'page-journal'], ['About', 'page-about'], ['Contact', 'page-contact']].map(([label, id]) => ({ _type: 'callToAction', _key: randomKey(), label, target: 'page', page: ref(id) })),

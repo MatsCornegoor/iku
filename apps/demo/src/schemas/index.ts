@@ -3,15 +3,6 @@ import { FileIcon, FileTextIcon, ImageIcon, LinkIcon, ListIcon, MailIcon, Settin
 import { price } from '../site/price'
 import { CharacterCount } from './inputs/CharacterCount'
 
-const seo = defineType({
-  name: 'seo', type: 'object', title: 'Search and sharing', options: { collapsible: true, collapsed: true },
-  fields: [
-    defineField({ name: 'title', type: 'string', description: 'Shown in search results. Falls back to the page title.', validation: (rule) => rule.max(70).warning('Titles over 70 characters are cut off in search results') }),
-    defineField({ name: 'description', type: 'text', rows: 3, components: { input: CharacterCount } }),
-    defineField({ name: 'image', type: 'image', title: 'Sharing image' }),
-  ],
-})
-
 const richText = defineType({
   name: 'richText', type: 'array',
   of: [
@@ -38,7 +29,7 @@ const link = defineType({
 
 const page = defineType({
   name: 'page', type: 'document', icon: FileIcon,
-  groups: [{ name: 'content', default: true }, { name: 'seo', title: 'SEO' }],
+  groups: [{ name: 'content', default: true }],
   fields: [
     defineField({ name: 'title', type: 'string', group: 'content', validation: (rule) => rule.required() }),
     defineField({ name: 'slug', type: 'slug', group: 'content', description: 'Use "home" for the front page.', options: { source: 'title' }, validation: (rule) => rule.required() }),
@@ -93,14 +84,13 @@ const page = defineType({
         }),
       ],
     }),
-    defineField({ name: 'seo', type: 'seo', group: 'seo' }),
   ],
   preview: { select: { title: 'title', subtitle: 'slug.current' }, prepare: ({ title, subtitle }) => ({ title, subtitle: subtitle && `/${subtitle}` }) },
 })
 
 const product = defineType({
   name: 'product', type: 'document', icon: ShoppingBagIcon,
-  groups: [{ name: 'content', default: true }, { name: 'details' }, { name: 'seo', title: 'SEO' }],
+  groups: [{ name: 'content', default: true }, { name: 'details' }],
   fields: [
     defineField({ name: 'title', type: 'string', group: 'content', validation: (rule) => [rule.required(), rule.max(60).warning('Short names fit best in the shop')] }),
     defineField({ name: 'slug', type: 'slug', group: 'content', options: { source: 'title' }, validation: (rule) => rule.required() }),
@@ -128,7 +118,6 @@ const product = defineType({
       })],
     }),
     defineField({ name: 'details', type: 'richText', group: 'details' }),
-    defineField({ name: 'seo', type: 'seo', group: 'seo' }),
   ],
   orderings: [
     { name: 'title', title: 'Title', by: [{ field: 'title', direction: 'asc' }] },
@@ -143,7 +132,7 @@ const product = defineType({
 
 const post = defineType({
   name: 'post', type: 'document', icon: SquarePenIcon,
-  groups: [{ name: 'content', default: true }, { name: 'details' }, { name: 'seo', title: 'SEO' }],
+  groups: [{ name: 'content', default: true }, { name: 'details' }],
   fieldsets: [{ name: 'dates', title: 'Dates', options: { columns: 2 } }],
   fields: [
     defineField({ name: 'title', type: 'string', group: 'content', validation: (rule) => [rule.required(), rule.max(100).warning()] }),
@@ -157,7 +146,6 @@ const post = defineType({
     defineField({ name: 'featured', type: 'boolean', group: 'details', initialValue: false }),
     defineField({ name: 'publishedAt', type: 'datetime', title: 'Publish date', group: 'details', fieldset: 'dates', initialValue: () => new Date().toISOString(), validation: (rule) => rule.required() }),
     defineField({ name: 'revisedAt', type: 'datetime', title: 'Revised', group: 'details', fieldset: 'dates', validation: (rule) => rule.min(rule.valueOfField('publishedAt')).error('Must be after the publish date') }),
-    defineField({ name: 'seo', type: 'seo', group: 'seo' }),
   ],
   orderings: [
     { name: 'newest', title: 'Newest first', by: [{ field: 'publishedAt', direction: 'desc' }] },
@@ -194,4 +182,4 @@ const siteSettings = defineType({
   ],
 })
 
-export const types: NamedDefinition[] = [product, page, post, author, category, siteSettings, seo, richText, link]
+export const types: NamedDefinition[] = [product, page, post, author, category, siteSettings, richText, link]

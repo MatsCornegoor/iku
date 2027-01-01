@@ -264,6 +264,47 @@ const { items: [page] } = await fetchContent({ type: 'page', filter: { slug }, l
 
 **What this does not stop:** people who type spam, and programs written for your site. Those can leave out the hidden field and the time, just like a browser without JavaScript. Someone with many addresses can fill up the limit of a form, and then real visitors have to wait as well. Nothing checks whether an email address belongs to the sender.
 
+### Search engines
+
+A sitemap of every published page, search fields for editors with a preview, and the right tags in each page. Both templates have it on.
+
+```ts
+// iku.config.ts
+import { seo } from 'iku-cms/plugins/seo'
+
+plugins: [seo({ types: ['page', 'post'], settings: 'siteSettings' })]
+```
+
+```ts
+// iku.ts
+import { createSeo } from 'iku-cms/plugins/seo/site'
+
+const iku = createIku(config)
+export const { fetchContent, … } = iku
+export const { metadataFor, sitemap, robots } = createSeo(iku)
+
+// app/sitemap.ts
+export { sitemap as default } from '@/iku'
+
+// app/robots.ts
+export { robots as default } from '@/iku'
+
+// In each page
+export const generateMetadata = async ({ params }) => metadataFor(await load(params)) // your own function that finds the document
+```
+
+**Set `SITE_URL` where the site runs,** such as `https://example.com`. Set it for the build too if that makes pages, as these keep the address they were made with. Without it, `/sitemap.xml` is a 404 and pages have no canonical address, no links to their translations and no image for sharing. The log says so, and the rest works. Iku does not guess the address from a request, because visitors can make that up. Only `next dev` uses `http://localhost`.
+
+- **`types`** get a field `seo` with a title, a description, an image and **Keep out of search engines**, under **Search and sharing**. All are optional. In GROQ and types they are `seo.title`, `seo.description`, `seo.image` and `seo.noIndex`.
+- **While they are empty,** a page uses its own `title` (or `name`, `heading`) with the name of the site behind it, its `description` (or `excerpt`, `summary`, `intro`, `subtitle`) and its first image field. Choose others with `types: [{ name: 'event', description: 'teaser', image: 'photo' }]`. A [`private`](#content-types) field is never used.
+- **`settings`** is the type of the document with the name of the site, in `title`, and a `description` for pages without one. Otherwise the name is the `title` of the config.
+- **The preview** above the fields shows the page in search results and when it is shared, while you type. It follows the same rules as the site.
+- **The image** is 1200 × 630, with the crop and focal point of the editor. Next.js makes it, so `SITE_URL` has to be reachable from the server itself; otherwise the whole image is used.
+- **In the sitemap:** published documents of all types in [`routes`](#content-types), also those that are not in `types`, with their last change and [translations](#translations). Not in it: drafts, pages that are kept out, types with `publicApi: false`, and documents with a dot in their id. It changes as soon as something is published.
+- **Pages without a document,** such as `/search`: `export default async () => [...await sitemap(), { url: 'https://example.com/search' }]`. `metadataFor` gives an object that you can change in the same way.
+- **Large sites:** `/sitemap.xml` has the first 10,000 pages. `robots.txt` lists the next parts by itself, so keep `app/robots.ts`.
+- **Addresses** come from `pathFor`. If your site has another scheme, make these yourself.
+
 ### Making one
 
 `definePlugin` from `iku-cms` makes a plugin for `iku.config.ts`. Each part is optional, except the name:
@@ -594,7 +635,7 @@ S3_FORCE_PATH_STYLE=false
 MEDIA_DIR=./data/media
 
 # --- App ---
-# Public address of the site. Used for the upload CORS rule and for the same-origin check behind a proxy.
+# Public address of the site, such as https://example.com. Used for the sitemap, the upload CORS rule and the same-origin check behind a proxy.
 # Without it, that check believes the X-Forwarded-Host header.
 SITE_URL=
 # Header with the visitor's address, for example x-forwarded-for. See "Accounts and signing in".
