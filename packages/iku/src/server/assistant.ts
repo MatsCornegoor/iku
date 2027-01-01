@@ -211,7 +211,7 @@ export function assistantTools(cms: Cms, user: CurrentUser) {
         inputSchema: z.object({ id: z.string().max(128), language: z.string().max(40) }),
         execute: run('start_translation', async ({ id, language }) => {
           await read(id)
-          const record = await cms.content.translate(id, language, user.id)
+          const record = await cms.content.translate(id, language, user)
           return { ...(await report(record)), content: record.draft }
         }),
       }),
