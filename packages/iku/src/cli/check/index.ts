@@ -1,6 +1,6 @@
 /** `iku-cms check`: one command that says whether a site is right, and how to fix what is not. It only reads. */
 import { existsSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { relative, resolve } from 'node:path'
 import type { ResolvedConfig } from '../../core/config.js'
 import type { DocumentRecord, Json } from '../../core/content-store.js'
 import { type Env, readEnv } from '../../core/env.js'

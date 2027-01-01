@@ -63,13 +63,14 @@ Documents, drafts, ids, references, images and queries come along. Inputs made w
 
 ## Working on Iku
 
-This repository uses pnpm. The CMS is in [`packages/iku`](packages/iku), the starter in [`packages/create-iku-cms`](packages/create-iku-cms), the example shop in [`apps/demo`](apps/demo), the small site in [`apps/blank`](apps/blank), and the logos in [`docs`](docs).
+This repository uses pnpm. The CMS is in [`packages/iku`](packages/iku), the starter in [`packages/create-iku-cms`](packages/create-iku-cms), the example shop in [`apps/demo`](apps/demo), the small site in [`apps/blank`](apps/blank), and the logos in [`docs`](docs). [AGENTS.md](AGENTS.md) explains how the code is organised and what to watch out for.
 
 
 | Command                                 | What it does                                                                |
 | --------------------------------------- | --------------------------------------------------------------------------- |
 | `pnpm dev`                              | The demo, rebuilding the package while you edit it                          |
 | `pnpm test`, `pnpm typecheck`           | Unit tests and types                                                        |
+| `pnpm lint`                             | Finds mistakes and unused code                                              |
 | `pnpm build && pnpm test:e2e`           | Browser tests on the production build                                       |
 | `pnpm --filter create-iku-cms run test:real blank` | Makes, builds and visits a new site from a template: `blank` or `store`  |
 | `pnpm cms doctor`                       | Checks the demo's settings, database and content                            |

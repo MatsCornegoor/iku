@@ -1,0 +1,97 @@
+{
+  // For mistakes, not for taste. Every finding stops the tests, so a rule is on or off: one that is mostly wrong here is off, with the reason.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "jsx-a11y", "unicorn", "oxc", "import"],
+  "jsPlugins": ["./scripts/lint-rules.mjs"],
+  "categories": { "correctness": "error" },
+  // For rules about promises. This is what oxlint-tsgolint does.
+  "options": { "typeAware": true, "reportUnusedDisableDirectives": "error" },
+  "ignorePatterns": ["**/dist/**", "**/.next/**", "packages/create-iku-cms/template/**", "temp/**", "apps/*/src/iku-types.ts"],
+  "rules": {
+    "iku/no-semicolons": "error",
+    "eslint/no-unreachable": "error",
+    "eslint/no-fallthrough": "error",
+    "eslint/no-self-compare": "error",
+    "eslint/no-var": "error",
+    "eslint/prefer-const": ["error", { "destructuring": "all" }],
+    "eslint/eqeqeq": ["error", "always", { "null": "ignore" }],
+    "eslint/array-callback-return": "error",
+    "import/no-cycle": "error",
+    "eslint/no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "ignoreRestSiblings": true }],
+    // A test of Node.js runs without waiting for it.
+    "typescript/no-floating-promises": ["error", { "allowForKnownSafeCalls": [{ "from": "package", "name": "test", "package": "node:test" }] }],
+    // Event handlers may be async.
+    "typescript/no-misused-promises": ["error", { "checksVoidReturn": false }],
+    "jsx-a11y/label-has-associated-control": ["error", { "controlComponents": ["Select", "Switch"], "depth": 5 }],
+    "jsx-a11y/control-has-associated-label": ["error", { "depth": 5 }],
+
+    // Only on for React, below: elsewhere `use` is a normal name.
+    "react/rules-of-hooks": "off",
+    // Effects and memos here leave out the studio and callbacks on purpose, and run when something else changes.
+    "react/exhaustive-deps": "off",
+    // For the React Compiler, which Iku does not use.
+    "react/refs": "off",
+    "react/set-state-in-effect": "off",
+    "react/immutability": "off",
+    "react/void-use-memo": "off",
+    // Content is JSON of any shape.
+    "typescript/no-base-to-string": "off",
+    "typescript/restrict-template-expressions": "off",
+    // Wrong about functions that do not use `this`, and lists with only some promises.
+    "typescript/unbound-method": "off",
+    "typescript/await-thenable": "off",
+    // Deliberate: refusing control characters, and types or fields with a meaning for the reader.
+    "eslint/no-control-regex": "off",
+    "typescript/no-redundant-type-constituents": "off",
+    "unicorn/no-thenable": "off",
+    // Taste.
+    "typescript/no-meaningless-void-operator": "off",
+    "typescript/require-array-sort-compare": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/prefer-string-starts-ends-with": "off",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    // Wrappers that listen to keys or clicks of what is inside them, and links that get their text from elsewhere.
+    "jsx-a11y/click-events-have-key-events": "off",
+    "jsx-a11y/no-static-element-interactions": "off",
+    "jsx-a11y/no-noninteractive-element-interactions": "off",
+    "jsx-a11y/no-noninteractive-element-to-interactive-role": "off",
+    "jsx-a11y/anchor-has-content": "off",
+    // Dialogs and the login page start in their first field.
+    "jsx-a11y/no-autofocus": "off",
+    // Files of editors, which have no captions.
+    "jsx-a11y/media-has-caption": "off"
+  },
+  "overrides": [
+    { "files": ["**/*.tsx", "packages/iku/src/studio/**"], "rules": { "react/rules-of-hooks": "error" } },
+    // Backticks that are escaped everywhere in a text of Markdown.
+    { "files": ["packages/iku/src/cli/agents.ts"], "rules": { "eslint/no-useless-escape": "off" } },
+    // From shadcn/ui, and kept close to it.
+    { "files": ["packages/iku/src/ui/**"], "rules": { "jsx-a11y/label-has-associated-control": "off", "jsx-a11y/no-noninteractive-tabindex": "off", "eslint/eqeqeq": "off" } },
+
+    // The layers, as in AGENTS.md. Types may come from anywhere, because they are gone after the build.
+    { "files": ["packages/iku/src/core/**"], "rules": { "typescript/no-restricted-imports": ["error", { "patterns": [
+      { "regex": "^(\\.\\./)+(index|server|next|studio|ui|cli|plugins|typegen)\\b", "allowTypeImports": true, "message": "`core` is the lowest layer" },
+      { "regex": "^(next|react|react-dom)(/|$)", "allowTypeImports": true, "message": "`core` also works without Next.js and React" }] }] } },
+    { "files": ["packages/iku/src/server/**"], "rules": { "typescript/no-restricted-imports": ["error", { "patterns": [
+      { "regex": "^(\\.\\./)+(index|next|studio|ui|cli|plugins|typegen)\\b", "allowTypeImports": true, "message": "`server` only uses `core`" },
+      { "regex": "^(next|react|react-dom)(/|$)", "allowTypeImports": true, "message": "`server` also works without Next.js and React" }] }] } },
+    // What `iku-cms/server` offers, which includes reading and writing content as files.
+    { "files": ["packages/iku/src/server/index.ts"], "rules": { "typescript/no-restricted-imports": "off" } },
+    { "files": ["packages/iku/src/next/**"], "rules": { "typescript/no-restricted-imports": ["error", { "patterns": [
+      { "regex": "^(\\.\\./)+(index|ui|cli|plugins|typegen)\\b", "allowTypeImports": true, "message": "`next` only uses `core`, `server` and `studio`" }] }] } },
+    { "files": ["packages/iku/src/studio/**"], "rules": { "typescript/no-restricted-imports": ["error", { "patterns": [
+      { "regex": "^(\\.\\./)+(index|server|next|cli|plugins|typegen)\\b", "allowTypeImports": true, "message": "The studio runs in the browser, so it only takes types from the server" },
+      { "regex": "^node:", "allowTypeImports": true, "message": "The studio runs in the browser" }] }] } },
+    { "files": ["packages/iku/src/ui/**"], "rules": { "typescript/no-restricted-imports": ["error", { "patterns": [
+      { "regex": "^\\.\\./", "message": "Sites use `ui` too, so it stands on its own" }] }] } },
+    { "files": ["packages/iku/src/cli/**"], "rules": { "typescript/no-restricted-imports": ["error", { "patterns": [
+      { "regex": "^(\\.\\./)+(next|studio|ui|plugins)/", "allowTypeImports": true, "message": "`cli` only uses `core`, `server` and `typegen`" }] }] } },
+    { "files": ["packages/iku/src/typegen/**"], "rules": { "typescript/no-restricted-imports": ["error", { "patterns": [
+      { "regex": "^(\\.\\./)+(index|server|next|studio|ui|cli|plugins)\\b", "allowTypeImports": true, "message": "`typegen` only uses `core`" }] }] } },
+    { "files": ["packages/iku/src/plugins/**"], "rules": { "typescript/no-restricted-imports": ["error", { "patterns": [
+      { "regex": "^(\\.\\./)+(index|server|next|cli|typegen)\\b", "allowTypeImports": true, "message": "Plugins use `core`, and `studio` for their part in the studio" }] }] } },
+    { "files": ["packages/iku/src/plugins/*/index.ts"], "rules": { "iku/plugin-parts": "error" } },
+    { "files": ["packages/iku/src/plugins/*/site*.tsx", "packages/iku/src/plugins/*/names.ts"], "rules": { "typescript/no-restricted-imports": ["error", { "patterns": [
+      { "regex": "^(\\.\\./)+(index|server|next|studio|cli|typegen)\\b|^\\./(server|studio)\\b", "allowTypeImports": true, "message": "Visitors load this, so it stays without the server and the studio" }] }] } }
+  ]
+}

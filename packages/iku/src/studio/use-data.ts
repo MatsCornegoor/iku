@@ -75,7 +75,7 @@ export function useAsset(id: string | undefined): Asset | null | undefined {
         return null
       }))
     }
-    assets.get(id)!.then((asset) => { if (active) setLoaded({ id, asset }) })
+    void assets.get(id)!.then((asset) => { if (active) setLoaded({ id, asset }) })
     return () => { active = false }
   }, [id])
   return loaded && loaded.id === id ? loaded.asset : undefined
