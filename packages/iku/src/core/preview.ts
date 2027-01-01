@@ -1,7 +1,8 @@
+import type { ImageCrop, ImageHotspot } from './image.js'
 import { getAt, isObject } from './paths.js'
 import type { SchemaType } from './schema/types.js'
 
-export interface Preview { title: string; subtitle?: string; media?: { assetId: string; url?: string; hotspot?: { x: number; y: number } } }
+export interface Preview { title: string; subtitle?: string; media?: { assetId: string; url?: string; crop?: ImageCrop; hotspot?: ImageHotspot } }
 
 /** Works out title, subtitle and image from a type's `preview`. `lookup` resolves one reference hop. */
 export function previewOf(type: SchemaType, value: any, lookup?: (id: string) => any): Preview {
@@ -23,7 +24,7 @@ export function previewOf(type: SchemaType, value: any, lookup?: (id: string) =>
   return {
     title: text(result.title) || `Untitled ${type.title.toLowerCase()}`,
     subtitle: text(result.subtitle) || undefined,
-    media: typeof result.media?.asset?._ref === 'string' ? { assetId: result.media.asset._ref, hotspot: result.media.hotspot } : undefined,
+    media: typeof result.media?.asset?._ref === 'string' ? { assetId: result.media.asset._ref, crop: result.media.crop, hotspot: result.media.hotspot } : undefined,
   }
 }
 
