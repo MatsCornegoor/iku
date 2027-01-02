@@ -86,7 +86,7 @@ The linter is set up in `.oxlintrc.json`, and the search for unused code in `kni
 ## Safety
 
 - Never use a live database, live storage or real email in a test. Unit tests use `testDb()` and `tempDir()` from `tests/helpers.ts`, and replace `fetch`. The browser tests have stand-ins for Claude and for email.
-- Do not read or change `.env` files. Know that `pnpm cms`, `pnpm dev` and the seed script do use `apps/demo/.env`. The browser tests switch off its database, storage and email in `playwright.config.ts`: add a new setting for an outside service to that list.
+- Do not read or change `.env` files. Know that `pnpm cms`, `pnpm dev` and the seed script do use `apps/demo/.env`. The browser tests use the values in `apps/demo/.env.example` instead, so put each new setting there. For a new outside service, also add a check to `apps/demo/tests/e2e/safe.ts`, which stops the tests when something is still live.
 - `TEST_LIBSQL_URL` runs the unit tests on a libsql-server, and **drops all tables there first**.
 
 ## Commits and pull requests
