@@ -2,6 +2,13 @@
 
 A small CMS for Next.js, for portfolios and small sites. The studio runs inside your own app.
 
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/MatsCornegoor/iku/main/docs/images/assistant-dark.webp">
+    <img src="https://raw.githubusercontent.com/MatsCornegoor/iku/main/docs/images/assistant-light.webp" alt="The studio: an editor asks the assistant to make the top of the page about gifts, and the shop next to the chat shows the draft">
+  </picture>
+</p>
+
 - **[Easy to deploy](#deploying):** content in Turso, files in S3 or Cloudflare R2. Locally, a SQLite file and a folder are enough.
 - **Content is JSON:** content types are TypeScript, so a new type or field never needs a database migration.
 - **[Easy migration from Sanity](#moving-from-sanity):** schemas, content and images come along, and queries stay the same.
@@ -269,6 +276,13 @@ const { items: [page] } = await fetchContent({ type: 'page', filter: { slug }, l
 ### Search engines
 
 A sitemap of every published page, search fields for editors with a preview, and the right tags in each page. Both templates have it on.
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/MatsCornegoor/iku/main/docs/images/search-dark.webp">
+    <img src="https://raw.githubusercontent.com/MatsCornegoor/iku/main/docs/images/search-light.webp" alt="The search fields of a product, with a preview of the page in search results and when it is shared">
+  </picture>
+</p>
 
 ```ts
 // iku.config.ts
