@@ -14,6 +14,8 @@
   --tint: light-dark(#ededea, #262624);
   --field: light-dark(#8c8c87, #6f6f6a);
   --problem: light-dark(#b3261e, #ff8a80);
+  --spark: #f5ae52;
+  --on-spark: #141413;
 }
 
 @theme inline {
@@ -26,6 +28,8 @@
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-tint: var(--tint);
+  --color-spark: var(--spark);
+  --color-on-spark: var(--on-spark);
 }
 
 @layer base {
@@ -64,12 +68,36 @@
   .eyes, .eyes-closed { fill: none; stroke: var(--panel); stroke-width: 6.76; stroke-linecap: round; transform-box: fill-box; transform-origin: center; }
   .eyes-closed { stroke-width: 2.6; }
 
+  /* Dark in both modes, so everything inside gets the colours for that. */
+  .footer { --panel: light-dark(#141413, #2b2b28); --ink: #f0f0ee; --muted: #b4b4af; --accent: #f0f0ee; background: var(--panel); color: var(--ink); }
+
+  /* Without motion: every text once, below each other where they do not fit. */
+  .strip { font-size: clamp(1.5rem, 3vw, 2.5rem); font-weight: 600; line-height: 1.2; letter-spacing: -0.03em; }
+  .strip :is(ul, li) { display: flex; align-items: center; }
+  .strip ul { flex-wrap: wrap; }
+  .strip li { gap: 0.45em; padding-right: 0.45em; }
+  .strip li svg { flex: none; height: 0.5em; }
+  .strip ul[aria-hidden], .strip-pause { display: none; }
+
   .cart { position: fixed; inset: 0 0 0 auto; margin: 0.75rem; width: min(28rem, 100vw - 1.5rem); height: calc(100dvh - 1.5rem); max-width: none; max-height: none; border: 1px solid var(--line); border-radius: 2rem; background: var(--panel); color: var(--ink); }
   .cart::backdrop { background: rgb(0 0 0 / 0.45); }
   html:has(.cart[open]) { overflow: hidden; }
 
   @media (prefers-reduced-motion: no-preference) {
     .eyes { animation: blink 7s 2s infinite; }
+
+    /* From edge to edge. The layout cuts off what a scrollbar makes too wide. */
+    .strip { display: flex; align-items: center; margin-inline: calc(50% - 50vw); font-size: clamp(2.25rem, 5.5vw, 4.75rem); }
+    .strip-texts { display: flex; flex: 1; overflow: hidden; mask-image: linear-gradient(to left, transparent, #000 4rem); }
+    .strip ul, .strip ul[aria-hidden] { display: flex; flex: none; animation: strip var(--strip-time) linear infinite; }
+    .strip li { white-space: nowrap; }
+    .strip:has(:checked) ul { animation-play-state: paused; }
+    .strip-pause { position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-inline: 1rem; border: 1px solid var(--field); border-radius: 99px; }
+    .strip-pause:hover { background: var(--tint); }
+    .strip-pause:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .strip-pause svg { width: 1.125rem; }
+    .strip-pause :checked ~ .lucide-pause, .strip-pause :not(:checked) ~ .lucide-play { display: none; }
+
     .cart, .cart::backdrop { transition: 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); transition-property: translate, opacity, overlay, display; transition-behavior: allow-discrete; }
     .cart:not([open]) { translate: calc(100% + 1rem); }
     .cart:not([open])::backdrop { opacity: 0; }
@@ -93,4 +121,5 @@
   .rich-text ol { list-style: decimal; padding-left: 1.5em; }
 }
 
+@keyframes strip { to { transform: translateX(-100%); } }
 @keyframes blink { 0%, 97%, 100% { transform: none; } 98.5% { transform: scaleY(0.08); } }

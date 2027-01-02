@@ -1,5 +1,5 @@
 import { defineArrayMember, defineField, defineType, type NamedDefinition } from 'iku-cms'
-import { FileIcon, FileTextIcon, ImageIcon, LinkIcon, ListIcon, MailIcon, SettingsIcon, ShoppingBagIcon, SquarePenIcon, StarIcon, StoreIcon, TagIcon, UserIcon } from 'lucide-react'
+import { Columns2Icon, FileIcon, FileTextIcon, ImageIcon, LinkIcon, ListIcon, MailIcon, MoveHorizontalIcon, SettingsIcon, ShoppingBagIcon, SquarePenIcon, StarIcon, StoreIcon, TagIcon, UserIcon } from 'lucide-react'
 import { price } from '../site/price'
 import { CharacterCount } from './inputs/CharacterCount'
 
@@ -66,6 +66,22 @@ const page = defineType({
           preview: { select: { body: 'body' }, prepare: ({ body }) => ({ title: body?.[0]?.children?.map((c: { text?: string }) => c.text).join('') || 'Empty text', subtitle: 'Text' }) },
         }),
         defineArrayMember({
+          name: 'imageWithText', type: 'object', title: 'Image next to text', icon: Columns2Icon,
+          fields: [
+            defineField({ name: 'image', type: 'image', options: { hotspot: true }, fields: [defineField({ name: 'alt', type: 'string', title: 'Alternative text', validation: (rule) => rule.required().warning('Describe the image for people who cannot see it') })], validation: (rule) => rule.required() }),
+            defineField({ name: 'side', type: 'string', title: 'Side of the image', description: 'On a phone, the image is always above the text.', initialValue: 'left', options: { layout: 'radio', list: [{ title: 'Left', value: 'left' }, { title: 'Right', value: 'right' }] } }),
+            defineField({ name: 'label', type: 'string', title: 'Small heading', description: 'A few words above the text.' }),
+            defineField({ name: 'text', type: 'text', rows: 4, description: 'Shown in large letters. Two or three sentences look best.', validation: (rule) => [rule.required(), rule.max(240).warning('Short texts look best here')] }),
+            defineField({ name: 'button', type: 'callToAction' }),
+          ],
+          preview: { select: { title: 'label', text: 'text', media: 'image' }, prepare: ({ title, text, media }) => ({ title: title || text || 'Image next to text', subtitle: 'Image next to text', media }) },
+        }),
+        defineArrayMember({
+          name: 'textStrip', type: 'object', title: 'Moving text', icon: MoveHorizontalIcon,
+          fields: [defineField({ name: 'texts', type: 'array', description: 'A few words each. They pass by in large letters, one after the other, and start again after the last one.', of: [defineArrayMember({ type: 'string', validation: (rule) => [rule.required(), rule.max(40).warning('Short texts are easier to read while they move')] })], validation: (rule) => rule.required().min(1) })],
+          preview: { select: { texts: 'texts' }, prepare: ({ texts }) => ({ title: texts?.filter(Boolean).join(', ') || 'No texts yet', subtitle: 'Moving text' }) },
+        }),
+        defineArrayMember({
           name: 'latestPosts', type: 'object', icon: ListIcon,
           fields: [
             defineField({ name: 'heading', type: 'string', initialValue: 'Latest posts' }),
@@ -96,6 +112,7 @@ const product = defineType({
     defineField({ name: 'slug', type: 'slug', group: 'content', options: { source: 'title' }, validation: (rule) => rule.required() }),
     defineField({ name: 'price', type: 'number', group: 'content', description: 'In euros, with tax.', options: { step: 0.5 }, validation: (rule) => rule.required().positive().precision(2) }),
     defineField({ name: 'soldOut', type: 'boolean', title: 'Sold out', group: 'content', description: 'Stays in the shop, but cannot be added to the cart.', initialValue: false }),
+    defineField({ name: 'label', type: 'string', group: 'content', description: 'One or two words on the picture. Hidden while the product is sold out.', options: { placeholder: 'New, Limited, Last one…' }, validation: (rule) => rule.max(16).warning('Short labels fit best on the picture') }),
     defineField({ name: 'summary', type: 'text', title: 'Short description', rows: 3, group: 'content', components: { input: CharacterCount }, validation: (rule) => rule.required() }),
     defineField({
       name: 'images', type: 'array', group: 'content', description: 'The first one is used in the shop. Square pictures work best.',
@@ -125,8 +142,8 @@ const product = defineType({
     { name: 'priceDesc', title: 'Price, high to low', by: [{ field: 'price', direction: 'desc' }] },
   ],
   preview: {
-    select: { title: 'title', price: 'price', soldOut: 'soldOut', media: 'images.0' },
-    prepare: ({ title, price: amount, soldOut, media }) => ({ title, subtitle: [amount != null && price(amount), soldOut && 'Sold out'].filter(Boolean).join(', '), media }),
+    select: { title: 'title', price: 'price', label: 'label', soldOut: 'soldOut', media: 'images.0' },
+    prepare: ({ title, price: amount, label, soldOut, media }) => ({ title, subtitle: [amount != null && price(amount), soldOut ? 'Sold out' : label].filter(Boolean).join(', '), media }),
   },
 })
 
@@ -177,8 +194,11 @@ const siteSettings = defineType({
   name: 'siteSettings', type: 'document', icon: SettingsIcon,
   fields: [
     defineField({ name: 'title', type: 'string', title: 'Site name', initialValue: 'Iku Store', validation: (rule) => rule.required() }),
-    defineField({ name: 'description', type: 'text', rows: 2 }),
-    defineField({ name: 'navigation', type: 'array', of: [defineArrayMember({ type: 'callToAction', title: 'Link' })] }),
+    defineField({ name: 'description', type: 'text', rows: 2, description: 'In large letters in the footer, and in search results of pages without a description of their own.' }),
+    defineField({ name: 'navigation', type: 'array', description: 'At the top of every page, and again in the footer.', of: [defineArrayMember({ type: 'callToAction', title: 'Link' })] }),
+    defineField({ name: 'footerLinks', type: 'array', title: 'More links in the footer', of: [defineArrayMember({ type: 'callToAction', title: 'Link' })] }),
+    defineField({ name: 'address', type: 'text', rows: 3, description: 'In the footer, just like the email address below. Opening hours fit here too.' }),
+    defineField({ name: 'email', type: 'email', title: 'Email address' }),
   ],
 })
 

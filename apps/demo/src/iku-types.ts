@@ -19,6 +19,7 @@ export type Product = {
   }
   price?: number
   soldOut?: boolean
+  label?: string
   summary?: string
   images?: {
     _type: "image"
@@ -79,6 +80,24 @@ export type Page = {
   } | {
     _type: "textSection"
     body?: RichText
+    _key: string
+  } | {
+    _type: "imageWithText"
+    image?: {
+      _type: "image"
+      asset?: Reference<"sanity.imageAsset">
+      hotspot?: ImageHotspot
+      crop?: ImageCrop
+      alt?: string
+    }
+    side?: "left" | "right"
+    label?: string
+    text?: string
+    button?: CallToAction
+    _key: string
+  } | {
+    _type: "textStrip"
+    texts?: string[]
     _key: string
   } | {
     _type: "latestPosts"
@@ -168,6 +187,9 @@ export type SiteSettings = {
   title?: string
   description?: string
   navigation?: (CallToAction & { _type: "callToAction"; _key: string })[]
+  footerLinks?: (CallToAction & { _type: "callToAction"; _key: string })[]
+  address?: string
+  email?: string
 }
 
 export type Redirect = {

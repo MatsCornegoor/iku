@@ -84,6 +84,7 @@ ${ROWS}`,
 | \`src/site\`, \`src/app/(site)\` | How the content looks on the site |
 | \`src/site/shop.tsx\`, \`cart.tsx\`, \`filter.tsx\`, \`price.ts\` | The example shop. It has a cart, but no checkout |
 | \`src/app/globals.css\` | Colours |
+| \`src/site/mark.tsx\` | The logo, small in the header and very large in the footer |
 | \`scripts/seed.ts\` | The example content. \`npm run seed\` adds it to an empty site |
 ${ROWS}`,
   },
