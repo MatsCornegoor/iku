@@ -3,9 +3,15 @@ import type { Path } from './paths.js'
 /** Messages between the site in the preview frame and the presentation tool around it. */
 export interface EditTarget { id: string; type: string; path: Path }
 export type PreviewMessage =
-  | { source: 'iku-cms'; kind: 'page'; path: string; title: string; main: EditTarget | null; documents: { id: string; type: string }[] }
+  | { source: 'iku-cms'; kind: 'page'; path: string; title: string; main: EditTarget | null; documents: { id: string; type: string }[]; /** What is marked, by `fieldKey`. */ fields: string[] }
   | { source: 'iku-cms'; kind: 'edit'; target: EditTarget }
-export type StudioMessage = { source: 'iku-cms'; kind: 'overlays'; on: boolean }
+export type StudioMessage =
+  | { source: 'iku-cms'; kind: 'overlays'; on: boolean }
+  /** What editors call the `fields` of the page. */
+  | { source: 'iku-cms'; kind: 'titles'; titles: Record<string, string> }
+
+/** One name for a field in all documents of a type and all items of a list, such as `page/sections/heading`. */
+export const fieldKey = ({ type, path }: EditTarget) => [type, ...path.filter((p) => typeof p === 'string')].join('/')
 
 /**
  * Marks an element as showing a field, so that clicking it in the presentation tool opens that field:

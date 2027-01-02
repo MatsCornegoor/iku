@@ -2,7 +2,10 @@ import type {
   AnyDefinition, ArrayMember, DocumentDefinition, FieldDefinition, Kind, NamedDefinition, SchemaType,
 } from './types.js'
 import type { CurrentUser } from './rule.js'
+import { startCase } from '../names.js'
 import { KINDS } from './types.js'
+
+export { startCase }
 
 export class SchemaError extends Error {
   constructor(public problems: string[]) {
@@ -25,9 +28,6 @@ const FIELD_NAME = /^[A-Za-z_]\w*$/
 const PLAIN: Record<string, string> = { string: 'string', text: 'string', date: 'string', datetime: 'string', url: 'string', email: 'string', number: 'number', boolean: 'boolean' }
 export const isPlain = (type: { kind: string }) => type.kind in PLAIN
 const isKind = (name: string): name is Kind => (KINDS as readonly string[]).includes(name)
-
-export const startCase = (name: string) =>
-  name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 
 const DEFAULT_STYLES = [
   { title: 'Normal', value: 'normal' }, ...[1, 2, 3, 4, 5, 6].map((n) => ({ title: `Heading ${n}`, value: `h${n}` })), { title: 'Quote', value: 'blockquote' },

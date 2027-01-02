@@ -3,6 +3,8 @@ import { ExternalLinkIcon, MonitorIcon, RotateCwIcon, SmartphoneIcon, XIcon } fr
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import type { EditTarget, PreviewMessage, StudioMessage } from '../core/editing.js'
 import { Switch } from '../ui/switch.js'
+import { useStudio } from './context.js'
+import { titlesOf } from './field-titles.js'
 import { IconButton } from './ui.js'
 
 export type Page = Extract<PreviewMessage, { kind: 'page' }>
@@ -18,13 +20,14 @@ export function SiteFrame({ path, draft, onPage, onSelect, onGo, onClose, classN
   onClose?: () => void
   className: string
 }) {
+  const { schema } = useStudio()
   const frame = useRef<HTMLIFrameElement>(null)
   const [src, setSrc] = useState(() => frameUrl(path, draft))
   const [page, setPage] = useState<Page>()
   const [overlays, setOverlays] = useState(true)
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop')
-  const tell = useRef({ onPage, onSelect })
-  tell.current = { onPage, onSelect }
+  const tell = useRef({ onPage, onSelect, schema })
+  tell.current = { onPage, onSelect, schema }
 
   // The address follows the frame; the frame only reloads when someone asks for another page here.
   const shown = useRef(path)
@@ -40,6 +43,7 @@ export function SiteFrame({ path, draft, onPage, onSelect, onGo, onClose, classN
   const wasDraft = useRef(draft)
   useEffect(() => { if (wasDraft.current !== draft) { wasDraft.current = draft; load(shown.current, draft) } }, [draft, load])
 
+  const send = (message: StudioMessage) => frame.current?.contentWindow?.postMessage(message, location.origin)
   useEffect(() => {
     const receive = (e: MessageEvent<PreviewMessage>) => {
       if (e.origin !== location.origin || e.source !== frame.current?.contentWindow || e.data?.source !== 'iku-cms') return
@@ -50,11 +54,13 @@ export function SiteFrame({ path, draft, onPage, onSelect, onGo, onClose, classN
       known.current = true
       setPage(message)
       tell.current.onPage(message, moved)
+      // Missing in a page that was opened before an update of Iku.
+      if (message.fields) send({ source: 'iku-cms', kind: 'titles', titles: titlesOf(tell.current.schema, message.fields) })
     }
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
   }, [])
-  const setOverlay = (on: boolean) => { setOverlays(on); frame.current?.contentWindow?.postMessage({ source: 'iku-cms', kind: 'overlays', on } satisfies StudioMessage, location.origin) }
+  const setOverlay = (on: boolean) => { setOverlays(on); send({ source: 'iku-cms', kind: 'overlays', on }) }
 
   const go = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
