@@ -196,6 +196,8 @@ function Overview() {
 export const overview = definePlugin({ name: 'overview', tools: [{ name: 'overview', title: 'Overview', component: Overview }] })
 ```
 
+Two packages are large, so you install them only when you need them: `npm install recharts` for `iku-cms/ui/chart`, and `npm install shiki` for the colours in code, from `iku-cms/ui/highlighter` and `iku-cms/ui/use-highlighted-code`. All other components work without them, also `code-block`.
+
 For Tailwind classes of your own, add `plugins/plugins.css` and import it in the admin page, after `iku-cms/studio.css`:
 
 ```css
