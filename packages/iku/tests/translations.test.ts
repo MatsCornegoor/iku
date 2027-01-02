@@ -40,6 +40,24 @@ describe('translations', () => {
     const made = await Promise.all([cms.content.translate('home', 'en'), cms.content.translate('home', 'en')])
     expect(made.map((r) => r.id)).toEqual(['home-en', 'home-en'])
   })
+  it('makes a shorter id when it would get too long', async () => {
+    // One letter more than fits with "-en" behind it, and the same for most of it.
+    const [long, other, hidden] = ['a', 'b', '.x'].map((end) => 'p'.repeat(126 - end.length) + end)
+    for (const id of [long, other, hidden]) await cms.content.save(id, { _type: 'page', title: id }, null)
+    const made = await Promise.all([long, long, other, hidden].map((id) => cms.content.translate(id, 'en')))
+    const ids = made.map((r) => r.id)
+    expect(ids[1]).toBe(ids[0])
+    expect(new Set(ids).size).toBe(3)
+    for (const id of ids) { expect(id.length).toBeLessThanOrEqual(128); expect(id).toMatch(/-en$/) }
+    expect(made[0].draft.translationGroup).toBe(long)
+    expect((await cms.content.translationsOf(long)).map((r) => r.id)).toEqual([long, ids[0]])
+    // A dot keeps a document away from visitors, so a translation needs one too.
+    expect(ids.map((id) => id.includes('.'))).toEqual([false, false, false, true])
+    // What fits stays as it is.
+    const fits = 'q'.repeat(125)
+    await cms.content.save(fits, { _type: 'page', title: 'x' }, null)
+    expect((await cms.content.translate(fits, 'en')).id).toBe(`${fits}-en`)
+  })
   it('keeps the others linked when the original is deleted', async () => {
     await page('home')
     await cms.content.translate('home', 'en')

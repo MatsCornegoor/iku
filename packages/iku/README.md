@@ -61,7 +61,7 @@ defineType({
 - **Per field:** `validation`, `initialValue`, `hidden`, `readOnly`, `group`, `fieldset`, and `components` to replace or wrap its `input`, `field`, `item` or `preview`.
 - **Who may change what:** `readOnly: ({ currentUser }) => currentUser?.role !== 'admin'` keeps editors from changing a field, or a whole type. The API checks this too, also for the assistant and MCP. Publishing counts as changing: what an admin changed in such a field waits in the draft until an admin publishes it. With `hidden`, such a rule also keeps editors from changing the field.
 - **`hidden` does not keep anything secret.** It only leaves a field out of the form. Editors can read its value through the API, and once published **anyone can**, through the [public API](#the-public-api), unless the type has `publicApi: false`.
-- **`private: true`** keeps a field of a document away from the site: it is not in `fetchContent`, GROQ, the public API or search, and queries cannot filter on it. Editors see it in the studio. The assistant and apps over MCP cannot read, change or clear it, only know that it exists.
+- **`private: true`** keeps a field of a document away from the site: it is not in `fetchContent`, GROQ, the public API or search, and queries cannot filter on it or find what it refers to. Editors see it in the studio. The assistant and apps over MCP cannot read, change or clear it, only know that it exists.
 - **Validation** runs while typing and again on the server before publishing. Drafts may be incomplete.
 - **`indexedFields`** in the config adds a virtual column and index for fields you filter or sort on.
 - **`routes`** says where documents live on the site: `{ page: '', post: 'blog' }`.

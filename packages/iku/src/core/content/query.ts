@@ -20,6 +20,8 @@ export function createQueries({ db, schema }: Setup, { getMany, list }: Reader) 
     _publishedAt: record.publishedAt === null ? null : iso(record.publishedAt),
   })
 
+  const privateFields = schema.documentTypes.flatMap((t) => t.fields.filter((f) => f.private).map((f) => `${t.name}.${f.name}`))
+
   /** Otherwise the answers would tell what is in a field that is not in them. */
   function assertNotPrivate({ type, filter, order }: QueryOptions) {
     const types = type === undefined ? schema.documentTypes : [type].flat().map(schema.getDocument)
@@ -43,7 +45,7 @@ export function createQueries({ db, schema }: Setup, { getMany, list }: Reader) 
       throw badRequest(`A path in "expand" can have at most ${limits.depth} parts`)
     }
     assertNotPrivate(options)
-    const { items, total } = await list(options)
+    const { items, total } = await list(options, privateFields)
     const documents = items.map((record) => toContent(record, perspective))
     const use = counter(limits)
     /** What is not shown does not count either: that would tell visitors how large it is. */

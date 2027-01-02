@@ -1,5 +1,6 @@
 /** Turns a document from a file into what the database holds, and reports everything that does not fit its type. */
 import { type Json, MAX_BYTES } from '../../core/content-store.js'
+import { isDay, isMoment } from '../../core/dates.js'
 import { isObject, type Path, pathToString } from '../../core/paths.js'
 import { memberOf, type SchemaType } from '../../core/schema/index.js'
 import { isTranslated, type Translations } from '../../core/translations.js'
@@ -47,8 +48,8 @@ function build(work: Work, written: Written): unknown {
   switch (type.kind) {
     case 'number': return typeof value === 'number' ? value : wrong('a number')
     case 'boolean': return typeof value === 'boolean' ? value : wrong('true or false')
-    case 'date': return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : wrong('a date')
-    case 'datetime': return typeof value === 'string' && value.includes('T') && !Number.isNaN(Date.parse(value)) ? value : wrong('a date and time')
+    case 'date': return typeof value === 'string' && isDay(value) ? value : wrong('a date')
+    case 'datetime': return typeof value === 'string' && isMoment(value) ? value : wrong('a date and time')
     case 'slug': return buildSlug(work, written)
     case 'geopoint': return buildGeopoint(work, written)
     case 'reference': return buildReference(work, written)
@@ -127,6 +128,7 @@ function buildGeopoint(work: Work, written: Written) {
   }
   if (!hasType(work, written, 'geopoint')) return
   only(work, written, 'lat', 'lng', 'alt')
+  if (alt !== undefined && alt !== null && typeof alt !== 'number') work.fail([...path, 'alt'], `Expected a number, and found ${short(alt)}`, 'Write a number, without quotes')
   return { _type: 'geopoint', lat, lng, ...(typeof alt === 'number' && { alt }) }
 }
 
@@ -185,11 +187,14 @@ function findAsset(work: Work, type: SchemaType, value: Json, path: Path): { id?
 /** Which part of an image to show. */
 function buildCut({ fail }: Work, value: Json, path: Path): Json {
   const done: Json = {}
-  for (const [name, sides, usual] of [['hotspot', ['x', 'y'], 0.5], ['crop', ['top', 'bottom', 'left', 'right'], 0]] as const) {
+  for (const [name, sides, usual, more] of [['hotspot', ['x', 'y'], 0.5, ['width', 'height']], ['crop', ['top', 'bottom', 'left', 'right'], 0, []]] as const) {
     const part = value[name]
     if (part === undefined || part === null) continue
-    if (isObject(part) && sides.every((s) => typeof part[s] === 'number' && part[s] >= 0 && part[s] <= 1)) done[name] = part
-    else fail([...path, name], `This is not a ${name}`, `Write { ${sides.map((s) => `"${s}": ${usual}`).join(', ')} }, with numbers from 0 to 1`)
+    const fix = `Write { ${sides.map((s) => `"${s}": ${usual}`).join(', ')} }, with numbers from 0 to 1`
+    if (!isObject(part) || !sides.every((s) => typeof part[s] === 'number' && part[s] >= 0 && part[s] <= 1)) { fail([...path, name], `This is not a ${name}`, fix); continue }
+    const known: string[] = ['_type', ...sides, ...more]
+    for (const key of Object.keys(part)) if (!known.includes(key)) fail([...path, name, key], `"${key}" does not belong in a ${name}`, fix)
+    done[name] = part
   }
   return done
 }

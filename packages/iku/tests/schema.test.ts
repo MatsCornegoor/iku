@@ -75,6 +75,11 @@ describe('validateDocument', () => {
       { name: 'x', type: 'number', validation: (r: any) => r.custom(async (v: number) => v === 1 || 'Not one') },
     ])], { _type: 'thing', start: '2026-05-02', end: '2026-05-01', x: 2 })).toEqual(['error end: Must be at least 2026-05-02', 'error x: Not one'])
   })
+  it('refuses days that do not exist', async () => {
+    const types = [doc([{ name: 'day', type: 'date' }, { name: 'moment', type: 'datetime' }])]
+    expect(await messages(types, { _type: 'thing', day: '2026-02-31', moment: '2026-02-31T09:00:00.000Z' })).toEqual(['error day: Expected a date', 'error moment: Expected a date and time'])
+    expect(await messages(types, { _type: 'thing', day: '2028-02-29', moment: '2026-12-31T23:30:00-05:00' })).toEqual([])
+  })
   it('skips hidden fields and required fields inside an empty optional object', async () => {
     expect(await messages([doc([
       { name: 'mode', type: 'string' },

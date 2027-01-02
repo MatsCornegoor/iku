@@ -22,6 +22,10 @@ const login = async (page: Page) => {
   }
   await expect(page.getByRole('navigation', { name: 'Studio' })).toBeVisible()
 }
+const signOut = async (page: Page) => {
+  await page.getByRole('button', { name: 'User menu' }).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+}
 /** Adds a published document through the API. Call it after signing in. */
 const create = async (page: Page, id: string, draft: Record<string, unknown>) => {
   const { rev } = await (await page.request.put(`/api/cms/documents/${id}`, { data: { draft, rev: null } })).json()
@@ -828,25 +832,76 @@ test('says so when signing out does not work, and keeps the conversation until i
   await ask(page, 'Hi')
   const log = page.getByRole('log')
   await expect(log).toContainText('Hello!')
-  const signOut = async () => {
-    await page.getByRole('button', { name: 'User menu' }).click()
-    await page.getByRole('menuitem', { name: 'Sign out' }).click()
-  }
   // The browser reports the lost connection in the console too.
   page.removeAllListeners('console')
   await page.route('**/api/cms/auth/logout', (route) => route.abort('internetdisconnected'))
-  await signOut()
+  await signOut(page)
   await expect(page.getByText('Cannot reach the server. Check your connection.')).toBeVisible()
   await expect(page).toHaveURL(/\/admin$/)
   await page.reload()
   await expect(log).toContainText('Hello!')
 
   await page.unroute('**/api/cms/auth/logout')
-  await signOut()
+  await signOut(page)
   await expect(page).toHaveURL(/\/admin\/login$/)
   await login(page)
   await expect(page.getByRole('heading', { name: /what shall we work on/ })).toBeVisible()
   await expect(log).toHaveCount(0)
+})
+
+/** Opens a new post with its author next to it. */
+const openTwo = async (page: Page, id: string) => {
+  await login(page)
+  await create(page, `${id}-author`, { _type: 'author', name: 'Before' })
+  await create(page, id, { ...examplePost('Before', id), author: { _type: 'reference', _ref: `${id}-author` } })
+  // Wide enough for both.
+  await page.setViewportSize({ width: 1800, height: 900 })
+  await page.goto(`/admin/structure/post/${id}/${id}-author,type=author`)
+  const [title, name] = [page.getByLabel('Title (required)'), page.getByLabel('Name (required)')]
+  await expect(title).toHaveValue('Before')
+  await expect(name).toHaveValue('Before')
+  return { title, name }
+}
+const draftOf = async (page: Page, id: string) => (await (await page.request.get(`/api/cms/documents/${id}`)).json()).draft
+
+test('saves what was just typed before signing out, in every open document', async ({ page }) => {
+  const { title, name } = await openTwo(page, 'leaving')
+  await name.fill('Last name')
+  await title.fill('Last title')
+  await page.getByRole('textbox', { name: 'Body' }).pressSequentially('Last words')
+  await signOut(page)
+  await expect(page).toHaveURL(/\/admin\/login$/)
+  await login(page)
+  expect(await draftOf(page, 'leaving-author')).toMatchObject({ name: 'Last name' })
+  expect(await draftOf(page, 'leaving')).toMatchObject({ title: 'Last title', body: [{ children: [{ text: 'Last words' }] }] })
+})
+
+test('stays signed in when the last changes cannot be saved', async ({ page }) => {
+  const { title, name } = await openTwo(page, 'staying')
+  const failed = page.getByText('Your latest changes could not be saved, so you are still signed in.')
+  // The browser reports the lost connection in the console too.
+  page.removeAllListeners('console')
+  await page.route('**/api/cms/batch', (route) => route.abort('internetdisconnected'))
+  await title.fill('Without a connection')
+  await signOut(page)
+  await expect(failed).toBeVisible()
+  await expect(title).toHaveValue('Without a connection')
+  await page.unroute('**/api/cms/batch')
+  await page.getByRole('button', { name: 'Dismiss' }).click()
+
+  // Someone else was first.
+  const { rev } = await (await page.request.get('/api/cms/documents/staying-author')).json()
+  expect((await page.request.put('/api/cms/documents/staying-author', { data: { draft: { _type: 'author', name: 'Someone else' }, rev } })).status()).toBe(200)
+  await name.fill('Mine')
+  await signOut(page)
+  await expect(failed).toBeVisible()
+  expect(await draftOf(page, 'staying-author')).toMatchObject({ name: 'Someone else' })
+  // The other document had nothing in its way.
+  expect(await draftOf(page, 'staying')).toMatchObject({ title: 'Without a connection' })
+  await page.getByRole('button', { name: 'Overwrite with mine' }).click()
+  await expect.poll(async () => (await draftOf(page, 'staying-author')).name).toBe('Mine')
+  await signOut(page)
+  await expect(page).toHaveURL(/\/admin\/login$/)
 })
 
 test('talks about the website next to the chat', async ({ page }) => {

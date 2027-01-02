@@ -177,6 +177,15 @@ describe('queries', () => {
       expect([await find('kinderzwemles'), await find('buitenom'), await store.refreshSearch()]).toEqual([['swim'], ['coffee'], 0])
     })
   })
+  it('imports nothing when one of the ids is wrong or there twice', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({ id: `import-${i}`, draft: { _type: 'post', title: `${i}` }, published: null, createdAt: 1, updatedAt: 1 }))
+    const last = (more: object) => [...many, { ...many[0], ...more }]
+    await expect(store.importMany(last({ id: 'not valid' }))).rejects.toThrow('Invalid document id "not valid"')
+    for (const replace of [false, true]) await expect(store.importMany(last({ draft: { _type: 'post', title: 'Other' } }), { replace })).rejects.toThrow('The id "import-0" is there twice. Give each document an id of its own')
+    expect((await store.getMany(many.map((d) => d.id))).size).toBe(0)
+    expect((await store.importMany(many)).created).toHaveLength(60)
+    for (const d of many) await store.remove(d.id)
+  })
   it('refuses unsafe field paths', () => {
     expect(() => compileQuery({ filter: { "x') OR 1=1 --": 1 } })).toThrow('Invalid field path')
     expect(() => compileQuery({ order: [{ field: 'a;drop' }] })).toThrow('Invalid field path')
