@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import cms from '../../../apps/demo/src/iku.config'
 import { pathFor } from '@/core/config'
-import type { CurrentUser } from '@/core/schema'
+import { fieldKey } from '@/core/editing'
+import { compileSchema, type CurrentUser } from '@/core/schema'
 import { buildStructure, definePlugin, type DocumentActionComponent, resolveStudio, type StudioConfig, templateValue } from '@/studio/config'
+import { titlesOf } from '@/studio/field-titles'
 import { createStructureBuilder, findDocument, formatSegment, parseSegment, resolveChild, type StructureNode, unwrap } from '@/studio/structure'
 
 const user: CurrentUser = { id: 'u', email: 'a@example.com', name: 'A', role: 'editor' }
@@ -118,4 +120,31 @@ describe('structure', () => {
     const segment = { id: 'a,b/c', params: { parameters: '{"x":"1,2"}' } }
     expect(parseSegment(formatSegment(segment))).toEqual(segment)
   })
+})
+
+describe('titles for what is marked in the website', () => {
+  const heading = (title?: string) => ({ name: 'heading', type: 'string', ...(title && { title }) })
+  const schema = compileSchema([
+    { name: 'page', type: 'document', title: 'Web page', fields: [
+      { name: 'summary', type: 'text', title: 'Short description' },
+      { name: 'metaText', type: 'string' },
+      { name: 'cover', type: 'image', fields: [{ name: 'alt', type: 'string', title: 'Alternative text' }] },
+      { name: 'seo', type: 'object', fields: [{ name: 'title', type: 'string', title: 'Title for search engines' }] },
+      { name: 'sections', type: 'array', title: 'Parts', of: [
+        { name: 'hero', type: 'object', fields: [heading('Big text'), { name: 'intro', type: 'text', title: 'Opening' }] },
+        { name: 'list', type: 'object', fields: [heading()] },
+      ] },
+    ] },
+  ] as any)
+  const title = (...path: any[]) => {
+    const key = fieldKey({ id: 'x', type: 'page', path })
+    return titlesOf(schema, [key])[key]
+  }
+  it('are those of the form, also inside objects and lists', () => {
+    expect([title(), title('summary'), title('metaText'), title('seo', 'title')]).toEqual(['Web page', 'Short description', 'Meta Text', 'Title for search engines'])
+    expect([title('sections', { _key: 'a' }), title('sections', { _key: 'a' }, 'intro'), title('sections', 0, 'intro')]).toEqual(['Parts', 'Opening', 'Opening'])
+  })
+  it('do not guess between two kinds of items', () => expect(title('sections', { _key: 'a' }, 'heading')).toBe('Heading'))
+  it('are of the field around what has no field of its own', () => expect([title('cover', 'asset'), title('cover', 'alt')]).toEqual(['Cover', 'Alternative text']))
+  it('leave out types that the studio does not know', () => expect(titlesOf(schema, ['gone/title'])).toEqual({}))
 })

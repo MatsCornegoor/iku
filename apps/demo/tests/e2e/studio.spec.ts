@@ -940,6 +940,41 @@ test('talks about the website next to the chat', async ({ page }) => {
   await expect(page.getByLabel('Message to the assistant')).toHaveValue('Not sent yet')
 })
 
+test('calls fields and languages in the preview what editors call them', async ({ page }) => {
+  await login(page)
+  const ideas = page.getByRole('list', { name: 'Ideas' })
+  // The site calls it "Nederlands", which does not fit in an English sentence.
+  await expect(ideas).toContainText(/Translate my latest \w+ to Dutch/)
+  await page.goto('/admin/presentation?preview=/shop/mug')
+  await expect(ideas).toContainText('Translate this page to Dutch')
+
+  const site = page.frameLocator('iframe[title=Website]')
+  const label = (text: string) => site.locator('[aria-hidden]').getByText(text, { exact: true })
+  await site.getByText('Looks awake').hover()
+  await expect(label('Short description')).toBeVisible()
+  await site.getByText('Looks awake').click()
+  await expect(page.getByRole('group', { name: 'Selected in the page' })).toContainText('Short description of Morning Mug')
+  await expect(label('Short description')).toBeVisible()
+  // Next to the edge of the page, and wider than what it is about, it still is one line that can be read.
+  await site.locator('html').evaluate((html) => {
+    const element = html.ownerDocument.createElement('p')
+    element.dataset.cmsEdit = JSON.stringify({ id: 'product-mug', type: 'product', path: ['summary'] })
+    element.style.cssText = 'position: fixed; top: 100px; right: 0; width: 20px'
+    element.textContent = 'x'
+    html.ownerDocument.body.append(element)
+  })
+  await site.getByText('x', { exact: true }).hover()
+  const inside = await label('Short description').evaluate((e) => ({ beyond: e.getBoundingClientRect().right - innerWidth, height: e.getBoundingClientRect().height }))
+  expect(inside.beyond).toBeLessThanOrEqual(0)
+  expect(inside.height).toBeLessThan(20)
+
+  // In a tab of its own there is no studio around it, and nothing to click.
+  await page.goto('/api/cms/preview?path=/shop/mug')
+  await expect(page.getByRole('region', { name: 'Preview' })).toBeVisible()
+  await page.getByText('Looks awake').hover()
+  await expect(page.locator('[aria-hidden]').getByText('Short description', { exact: true })).toHaveCount(0)
+})
+
 test('shows a dashboard instead of the chat without a key for Claude', async ({ page }) => {
   await page.goto(`http://localhost:${PORT + 100}/admin/login`)
   await page.getByLabel('Email').fill('admin@example.com')

@@ -5,6 +5,7 @@ import { CheckIcon, LanguagesIcon, MessageCirclePlusIcon, SearchIcon, SquarePenI
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import type { EditTarget } from '../core/editing.js'
+import { languageName } from '../core/translations.js'
 import type { SentWith } from '../server/assistant.js'
 import type { DocumentSummary } from '../server/summaries.js'
 import { announceChange } from './api.js'
@@ -186,7 +187,7 @@ function useIdeas(onPage: boolean): [IconType, string][] {
     return [
       [CheckIcon, 'Check this page for mistakes'],
       [SquarePenIcon, 'Make the texts on this page shorter'],
-      ...(other ? [[LanguagesIcon, `Translate this page to ${other.title}`] as [IconType, string]] : []),
+      ...(other ? [[LanguagesIcon, `Translate this page to ${languageName(other)}`] as [IconType, string]] : []),
     ]
   }
   // The type people write most, as far as the names tell.
@@ -195,6 +196,6 @@ function useIdeas(onPage: boolean): [IconType, string][] {
   return [
     [SquarePenIcon, `Help me write a new ${main.title.toLowerCase()}`],
     [SearchIcon, 'What has not been published yet?'],
-    other && translations!.types.includes(main.name) ? [LanguagesIcon, `Translate ${latest} to ${other.title}`] : [CheckIcon, `Check ${latest} for mistakes`],
+    other && translations!.types.includes(main.name) ? [LanguagesIcon, `Translate ${latest} to ${languageName(other)}`] : [CheckIcon, `Check ${latest} for mistakes`],
   ]
 }

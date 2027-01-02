@@ -1,7 +1,8 @@
 'use client'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import type { EditTarget, PreviewMessage, StudioMessage } from '../core/editing.js'
+import { type EditTarget, fieldKey, type PreviewMessage, type StudioMessage } from '../core/editing.js'
+import { startCase } from '../core/names.js'
 import { PreviewBar } from './preview-bar.js'
 
 const ATTRIBUTE = 'data-cms-edit'
@@ -16,7 +17,9 @@ const mainDocument = () => mainOf()?.id
 export function VisualEditing({ bar = true }: { bar?: boolean } = {}) {
   const router = useRouter()
   const [embedded, setEmbedded] = useState<boolean>()
-  const [box, setBox] = useState<{ top: number; left: number; width: number; height: number; label: string }>()
+  const [box, setBox] = useState<{ top: number; left: number; width: number; height: number; field: string }>()
+  /** From the studio around the page, as the website does not know the schema. */
+  const [titles, setTitles] = useState<Record<string, string>>({})
   const overlays = useRef(true)
 
   useEffect(() => {
@@ -35,7 +38,7 @@ export function VisualEditing({ bar = true }: { bar?: boolean } = {}) {
     const report = () => {
       const targets = [...document.querySelectorAll(`[${ATTRIBUTE}]`)].flatMap((e) => read(e) ?? [])
       const documents = [...new Map(targets.map((t) => [t.id, { id: t.id, type: t.type }])).values()]
-      const message: PreviewMessage = { source: 'iku-cms', kind: 'page', path: location.pathname + location.search, title: document.title, main: mainOf(), documents }
+      const message: PreviewMessage = { source: 'iku-cms', kind: 'page', path: location.pathname + location.search, title: document.title, main: mainOf(), documents, fields: [...new Set(targets.map(fieldKey))] }
       if (JSON.stringify(message) !== last) { last = JSON.stringify(message); send(message) }
     }
     let timer: ReturnType<typeof setTimeout>
@@ -49,8 +52,7 @@ export function VisualEditing({ bar = true }: { bar?: boolean } = {}) {
       const target = read(element)
       if (!element || !target) return setBox(undefined)
       const { top, left, width, height } = element.getBoundingClientRect()
-      const field = target.path.findLast((p) => typeof p === 'string')
-      setBox({ top, left, width, height, label: String(field ?? target.type) })
+      setBox({ top, left, width, height, field: fieldKey(target) })
     }
     const click = (e: MouseEvent) => {
       const target = read(targetOf(e))
@@ -64,6 +66,7 @@ export function VisualEditing({ bar = true }: { bar?: boolean } = {}) {
     const listen = (e: MessageEvent<StudioMessage>) => {
       if (e.origin !== location.origin || e.source !== window.parent || e.data?.source !== 'iku-cms') return
       if (e.data.kind === 'overlays') { overlays.current = e.data.on; hide(); last = ''; report() }
+      if (e.data.kind === 'titles') setTitles(e.data.titles)
     }
     document.addEventListener('pointerover', move)
     document.addEventListener('click', click, true)
@@ -85,7 +88,11 @@ export function VisualEditing({ bar = true }: { bar?: boolean } = {}) {
   // One thin line in a grey that shows on light and on dark sites.
   return box && (
     <div aria-hidden style={{ position: 'fixed', zIndex: 2147483647, pointerEvents: 'none', borderRadius: 4, outline: '1px solid rgb(128 128 124 / 0.8)', outlineOffset: 4, top: box.top, left: box.left, width: box.width, height: box.height }}>
-      <span style={{ position: 'absolute', left: -5, ...(box.top > 26 ? { bottom: 'calc(100% + 8px)' } : { top: 0 }), padding: '0 5px', borderRadius: 4, background: 'rgb(28 28 26 / 0.75)', color: '#fff', font: '400 11px/16px system-ui, sans-serif' }}>{box.label}</span>
+      {/* As wide as the window. The space before the label shrinks when it would not fit. */}
+      <div style={{ position: 'absolute', left: -box.left, width: '100vw', display: 'flex', ...(box.top > 26 ? { bottom: 'calc(100% + 5px)' } : { top: 0 }) }}>
+        <span style={{ flex: `0 1 ${Math.max(0, box.left - 5)}px` }} />
+        <span style={{ flex: 'none', whiteSpace: 'nowrap', padding: '0 5px', borderRadius: 4, background: 'rgb(28 28 26 / 0.75)', color: '#fff', font: '400 11px/16px system-ui, sans-serif' }}>{titles[box.field] ?? startCase(box.field.split('/').at(-1)!)}</span>
+      </div>
     </div>
   )
 }

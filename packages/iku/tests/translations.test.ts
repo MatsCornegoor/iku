@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { defineConfig, pathFor } from '@/core/config'
 import type { Db } from '@/core/db'
 import { type Cms, createCms } from '@/server/cms'
+import { languageName } from '@/core/translations'
 import { testDb } from './helpers'
 
 const slug = (current: string) => ({ _type: 'slug', current })
@@ -108,5 +109,15 @@ describe('translations', () => {
   it('puts other languages in the address', () => {
     const at = (language: string, current: string) => pathFor(config, { _type: 'page', language, slug: slug(current) })
     expect([at('nl', 'home'), at('nl', 'over'), at('en', 'home'), at('en', 'about')]).toEqual(['/', '/over', '/en', '/en/about'])
+  })
+})
+
+describe('the name of a language in an English sentence', () => {
+  const name = (id: string) => languageName({ id, title: 'Own title' })
+  it('comes from its code, with the region', () => {
+    expect(['nl', 'en-GB', 'pt-BR', 'zh-Hans'].map(name)).toEqual(['Dutch', 'British English', 'Brazilian Portuguese', 'Simplified Chinese'])
+  })
+  it('is the title of the site when the code means nothing', () => {
+    expect(['xx', 'nl-XX', 'abc-def-ghi'].map(name)).toEqual(['Own title', 'Own title', 'Own title'])
   })
 })

@@ -20,6 +20,10 @@ export type Translations = Required<TranslationsConfig>
  */
 export const TRANSLATION_FIELDS = ['language', 'translationGroup']
 export const groupOf = (id: string, document: Record<string, any>): string => document.translationGroup ?? id
+/** For in an English sentence: "Dutch", where the title is often "Nederlands". */
+export function languageName({ id, title }: Language): string {
+  try { return new Intl.DisplayNames('en', { type: 'language', fallback: 'none' }).of(id) ?? title } catch { return title }
+}
 export const isTranslated = (translations: Translations | null, type: string) => !!translations?.types.includes(type)
 
 export function resolveTranslations(config: TranslationsConfig | undefined, types: NamedDefinition[]): Translations | null {
