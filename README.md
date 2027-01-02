@@ -19,7 +19,12 @@
   <a href="#moving-from-sanity">Moving from Sanity</a>
 </p>
 
-![The studio: an editor asks the assistant for a new title, and the website next to the chat shows the draft](docs/images/studio.png)
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/assistant-dark.webp">
+    <img src="docs/images/assistant-light.webp" alt="The studio: an editor asks the assistant to make the top of the page about gifts, and the shop next to the chat shows the draft">
+  </picture>
+</p>
 
 Iku puts an editing studio inside your own Next.js site, on `/admin`. There is no separate CMS to host.
 
@@ -47,6 +52,37 @@ It asks for a template: `blank`, a small site to build on, or `store`, an exampl
 Every site comes with an `AGENTS.md`, so you can open the folder with an agent such as Claude Code and say what you want to make.
 
 To add Iku to a Next.js site you already have, run `npm install iku-cms` and `npx iku-cms init`. The [manual](packages/iku/README.md) covers the rest: the studio, the assistant, previews, settings and deploying.
+
+## A look inside
+
+This is the example shop, the template `store`.
+
+**Click something on the page,** and say what should change:
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/click-dark.webp">
+    <img src="docs/images/click-light.webp" alt="The page of a mug in the preview. Its short description is selected, and the chat asks what should change there">
+  </picture>
+</p>
+
+**Or use the form.** Visitors see your changes once you publish:
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/product-dark.webp">
+    <img src="docs/images/product-light.webp" alt="The form of a product, with its price, description and images, next to the list of all products">
+  </picture>
+</p>
+
+**All files in one place,** to search, describe and use again:
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/media-dark.webp">
+    <img src="docs/images/media-light.webp" alt="The media library, with product photos in a grid and filters above them">
+  </picture>
+</p>
 
 ## Moving from Sanity
 
