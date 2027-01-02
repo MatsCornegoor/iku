@@ -7,6 +7,7 @@ test.beforeEach(({ page }) => {
 
 const cart = (page: Page) => page.getByRole('dialog', { name: 'Cart' })
 const products = (page: Page) => page.getByRole('main').getByRole('listitem')
+const signIn = async (page: Page) => expect((await page.request.post('/api/cms/auth/login', { data: { email: 'admin@example.com', password: 'correct-horse' } })).ok()).toBe(true)
 
 test('lists the products and filters them by category', async ({ page }) => {
   await page.goto('/')
@@ -66,7 +67,7 @@ test('shows a product that was changed in the studio, also in a cart', async ({ 
   await state()
   expect(await state()).toBe('HIT')
 
-  expect((await page.request.post('/api/cms/auth/login', { data: { email: 'admin@example.com', password: 'correct-horse' } })).ok()).toBe(true)
+  await signIn(page)
   await page.goto('/admin/structure/product/product-mug')
   await page.getByLabel('Title (required)').fill('Evening Mug')
   await page.getByLabel('Price (required)').fill('20')
@@ -85,4 +86,66 @@ test('shows a product that was changed in the studio, also in a cart', async ({ 
   await page.getByRole('button', { name: /^Cart, / }).click()
   await expect(cart(page).getByRole('listitem')).toContainText('Evening Mug')
   await expect(cart(page).getByText('Total').locator('..')).toContainText('€20')
+})
+
+test('moves a strip of texts, which can be paused and stands still for people who prefer that', async ({ page }) => {
+  await page.goto('/')
+  const text = page.getByRole('listitem').filter({ hasText: 'Ships to nowhere' })
+  const pause = page.getByRole('checkbox', { name: 'Pause the moving text' })
+  const left = async () => (await text.boundingBox())!.x
+  const moved = async () => { const before = await left(); await page.waitForTimeout(300); return Math.abs(await left() - before) }
+  // The copies that fill the screen are not there for screen readers.
+  await expect(text).toHaveCount(1)
+  await expect.poll(moved).toBeGreaterThan(1)
+  await pause.focus()
+  await page.keyboard.press('Space')
+  await expect(pause).toBeChecked()
+  await expect.poll(moved).toBe(0)
+  await pause.press('Space')
+  await expect.poll(moved).toBeGreaterThan(1)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(pause).toBeHidden()
+  await expect.poll(moved).toBe(0)
+  await expect(text).toBeInViewport()
+  for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+    await page.emulateMedia({ reducedMotion })
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 800 })
+      expect(await page.evaluate(() => { scrollTo(500, 0); return scrollX }), `${width} ${reducedMotion}`).toBe(0)
+    }
+  }
+})
+
+test('shows the label of a product, unless it is sold out', async ({ page }) => {
+  await page.goto('/')
+  await expect(products(page).filter({ hasText: 'Lookout Cap' })).toContainText('New')
+  await page.goto('/shop')
+  await expect(products(page).filter({ hasText: 'Lookout Cap' })).toContainText('New')
+  await page.goto('/shop/cap')
+  await expect(page.getByRole('article').getByText('New', { exact: true })).toBeVisible()
+
+  await signIn(page)
+  const { draft, rev } = await (await page.request.get('/api/cms/documents/product-tote')).json()
+  const saved = await (await page.request.put('/api/cms/documents/product-tote', { data: { draft: { ...draft, label: 'Last one', soldOut: true }, rev } })).json()
+  expect((await page.request.post('/api/cms/documents/product-tote/publish', { data: { rev: saved.rev } })).ok()).toBe(true)
+  await page.goto('/shop')
+  await expect(products(page).filter({ hasText: 'Big Tote' })).toContainText('Sold out')
+  await expect(page.getByText('Last one')).toHaveCount(0)
+  await page.goto('/shop/tote')
+  await expect(page.getByRole('button', { name: 'Sold out' })).toBeDisabled()
+  await expect(page.getByText('Last one')).toHaveCount(0)
+})
+
+test('selects the texts of the footer when they are clicked in the preview', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/admin/presentation?preview=/about')
+  const footer = page.frameLocator('iframe[title=Website]').getByRole('contentinfo')
+  const selected = page.getByRole('group', { name: 'Selected in the page' })
+  await footer.getByText('Nothing here is for sale.').click()
+  await expect(selected).toContainText('Description of Iku Store')
+  await footer.getByRole('link', { name: 'hello@example.com' }).click()
+  await expect(selected).toContainText('Email address of Iku Store')
+  await footer.getByRole('link', { name: 'Iku on GitHub' }).click()
+  await expect(selected).toContainText('More links in the footer of Iku Store')
 })

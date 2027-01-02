@@ -154,8 +154,10 @@ test('builds a page from sections with an uploaded image', async ({ page }) => {
   await page.keyboard.press('Escape')
   await item.getByLabel('Alternative text').fill('The team')
   await item.getByRole('button', { name: 'Close dialog' }).click()
-  await page.getByRole('button', { name: 'Actions for item 2' }).click()
-  await page.getByRole('menuitem', { name: 'Move up' }).click()
+  for (const place of [3, 2]) {
+    await page.getByRole('button', { name: `Actions for item ${place}` }).click()
+    await page.getByRole('menuitem', { name: 'Move up' }).click()
+  }
   await expect(page.getByRole('group', { name: 'Sections' }).getByRole('listitem').first()).toContainText('We are here')
   await publish(page)
 
@@ -650,7 +652,7 @@ test('previews drafts live next to the form without a key for Claude, and opens 
 
   // With editing off, links work and the form follows the page.
   await page.getByRole('switch', { name: 'Select' }).uncheck()
-  await site.getByRole('link', { name: 'About' }).click()
+  await site.getByRole('banner').getByRole('link', { name: 'About' }).click()
   await expect(page.getByLabel('Page address')).toHaveValue('/about')
   await expect(editor.getByLabel('Title (required)')).toHaveValue('About')
 

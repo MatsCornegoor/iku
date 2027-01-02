@@ -18,11 +18,16 @@ export const catalogue = async () => (await allProducts()).map((product) => ({
   id: product._id, title: product.title ?? '', price: product.price ?? 0, soldOut: !!product.soldOut, href: pathFor(config, product) ?? '/', image: <CmsImage image={product.images?.[0]} alt="" fill sizes="6rem" />,
 }))
 
+/** Something you cannot buy needs no recommendation, so a product that is sold out has no label. */
+const ProductLabel = ({ product }: { product: Product }) =>
+  product.label && !product.soldOut ? <span className="max-w-full truncate rounded-full bg-spark px-2.5 py-0.5 text-xs font-medium text-on-spark sm:px-3 sm:py-1 sm:text-sm" {...editable(product, 'label')}>{product.label}</span> : null
+
 function ProductCard({ product, large }: { product: Product; large?: boolean }) {
   return (
     <Link href={pathFor(config, product) ?? '#'} className="group flex h-full flex-col" {...editable(product, 'title')}>
       <div className={`relative overflow-hidden rounded-2xl bg-tint sm:rounded-3xl ${large ? 'aspect-square lg:aspect-auto lg:min-h-0 lg:flex-1' : 'aspect-square'}`}>
         <CmsImage image={product.images?.[0]} fill sizes={large ? '(min-width: 1280px) 656px, (min-width: 1024px) 50vw, 100vw' : '(min-width: 1280px) 286px, (min-width: 1024px) 25vw, 50vw'} className="transition-transform duration-700 ease-out group-hover:scale-[1.04] motion-reduce:transition-none" />
+        <div className="absolute inset-x-2.5 top-2.5 flex sm:inset-x-4 sm:top-4"><ProductLabel product={product} /></div>
       </div>
       <div className="mt-3 flex flex-wrap justify-between gap-x-4 text-[15px] sm:mt-4 sm:text-base">
         <h3 className="font-medium tracking-tight decoration-1 underline-offset-4 group-hover:underline">{product.title}</h3>
@@ -63,8 +68,11 @@ export async function ProductPage({ product }: { product: Product }) {
           {images.map((image, i) => <div key={image._key} className={`relative aspect-square snap-start overflow-hidden rounded-3xl bg-tint lg:w-full ${images.length > 1 ? 'w-[88%] shrink-0 sm:w-[70%]' : 'w-full'}`}><CmsImage image={image} fill sizes="(min-width: 1280px) 672px, (min-width: 1024px) 55vw, 100vw" loading={i ? 'lazy' : 'eager'} /></div>)}
         </div>
         <div className="lg:sticky lg:top-10 lg:self-start lg:py-4">
-          {product.category && <p className="text-sm text-muted" {...editable(product, 'category')}>{product.category}</p>}
-          <h1 className="mt-2 text-balance text-4xl font-semibold leading-[1.05] tracking-[-0.03em] sm:text-5xl" {...editable(product, 'title')}>{product.title}</h1>
+          <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
+            {product.category && <p {...editable(product, 'category')}>{product.category}</p>}
+            <ProductLabel product={product} />
+          </div>
+          <h1 className="mt-3 text-balance text-4xl font-semibold leading-[1.05] tracking-[-0.03em] sm:text-5xl" {...editable(product, 'title')}>{product.title}</h1>
           <p className="mt-3 text-xl" {...editable(product, 'price')}>{price(product.price)}</p>
           {product.summary && <p className="mt-6 max-w-md text-pretty text-lg text-muted" {...editable(product, 'summary')}>{product.summary}</p>}
           <AddToCart id={product._id} soldOut={!!product.soldOut} options={(product.options ?? []).map((o) => ({ name: o.name ?? '', values: o.values ?? [] }))} />

@@ -42,13 +42,13 @@ const product = (name: string, title: string, price: number, category: string, p
 const options = (...list: [string, string[]][]) => ({ options: keyed(list.map(([name, values]) => ({ _type: 'option', name, values }))) })
 
 const documents: Example[] = [
-  product('figure', 'Little Iku', 32, 'Desk', ['figure-ink', 'figure-chalk'], 'Three soft layers and a steady look. Stands on your desk and keeps an eye on things.', ['About as tall as a coffee cup, and heavier than it looks.', 'Does not talk, connect or update.'], options(['Colour', ['Ink', 'Chalk']])),
+  product('figure', 'Little Iku', 32, 'Desk', ['figure-ink', 'figure-chalk'], 'Three soft layers and a steady look. Stands on your desk and keeps an eye on things.', ['About as tall as a coffee cup, and heavier than it looks.', 'Does not talk, connect or update.'], { label: 'Favourite', ...options(['Colour', ['Ink', 'Chalk']]) }),
   product('mug', 'Morning Mug', 18, 'Desk', ['mug-ink', 'mug-chalk'], 'Looks awake, so you do not have to.', ['Glazed stoneware with three ridges that fit your fingers. Holds 300 ml.', 'The eyes face whoever sits across from you. Turn it around if you would rather be watched yourself.'], options(['Colour', ['Ink', 'Chalk']])),
   product('notebook', 'Plain Notebook', 14, 'Paper', ['notebook-cover', 'notebook-stack'], 'Empty pages between two firm covers. What goes in is up to you.', ['A5, 160 pages, and it opens flat.', 'The elastic band keeps loose ideas from falling out.'], options(['Pages', ['Blank', 'Dots', 'Lines']])),
   product('tote', 'Big Tote', 22, 'Wear', ['tote-front'], 'Room for a laptop, a loaf of bread and one more thing.', ['Heavy cotton, with handles that are long enough for your shoulder.', 'It folds down to almost nothing, but the face stays.']),
-  product('cap', 'Lookout Cap', 26, 'Wear', ['cap-side'], 'A second pair of eyes, a little above your own.', ['Cotton, six panels, with a strap at the back. One size.', 'The eyes are embroidered, so they never close.']),
+  product('cap', 'Lookout Cap', 26, 'Wear', ['cap-side'], 'A second pair of eyes, a little above your own.', ['Cotton, six panels, with a strap at the back. One size.', 'The eyes are embroidered, so they never close.'], { label: 'New' }),
   product('beanie', 'Nap Beanie', 24, 'Wear', ['beanie-front'], 'Warm, ribbed, and wide enough to pull over both pairs of eyes.', ['Knitted in one piece, with an edge that folds up.'], { soldOut: true }),
-  product('print', 'Too Close Print', 38, 'Paper', ['poster-wall'], 'Iku came to have a look and did not stop in time.', ['Black ink on thick uncoated paper.', 'The frame in the picture is not included. The staring is.'], options(['Size', ['30 × 40 cm', '50 × 70 cm']])),
+  product('print', 'Too Close Print', 38, 'Paper', ['poster-wall'], 'Iku came to have a look and did not stop in time.', ['Black ink on thick uncoated paper.', 'The frame in the picture is not included. The staring is.'], { label: 'Limited', ...options(['Size', ['30 × 40 cm', '50 × 70 cm']]) }),
   product('stickers', 'Sticker Set', 6.5, 'Paper', ['stickers-all'], 'Five faces for laptops, lunch boxes and other flat things.', ['One of each. They come off in one piece.']),
   ['author-robin', { _type: 'author', name: 'Robin Vale', photo: { _type: 'image', asset: ref('example-robin') }, bio: 'Writes about software that stays small.' }],
   ['category-guides', { _type: 'category', title: 'Guides', description: 'How to do something, step by step.' }],
@@ -77,14 +77,16 @@ const documents: Example[] = [
     _type: 'page', title: 'Home', slug: slug('home'),
     sections: [
       { _type: 'hero', _key: randomKey(), heading: 'Small things that look back', intro: 'Mugs, hats and paper, all made of three layers and two eyes. This is the example shop of Iku: look around, but nothing is for sale.', image: { ...image('hero'), hotspot: { x: 0.435, y: 0.5 } }, button: { label: 'Visit the shop', target: 'page', page: ref('page-shop') } },
+      { _type: 'textStrip', _key: randomKey(), texts: ['Three layers, two eyes', 'Nothing is for sale', 'Ships to nowhere', 'No batteries, no updates', 'Free returns, obviously'] },
       { _type: 'featuredProducts', _key: randomKey(), heading: 'Good company', products: keyed(['figure', 'mug', 'cap', 'notebook', 'stickers'].map((name) => ref(`product-${name}`))), button: { label: 'See everything', target: 'page', page: ref('page-shop') } },
+      { _type: 'imageWithText', _key: randomKey(), image: { ...image('journal-3'), hotspot: { x: 0.47, y: 0.45 } }, side: 'left', label: 'How we make them', text: 'All the same, one after the other. Then one came out orange. We kept it, and it has not stopped staring since.', button: { label: 'About this shop', target: 'page', page: ref('page-about') } },
       { _type: 'latestPosts', _key: randomKey(), heading: 'From the journal', count: 2 },
     ],
     seo: { _type: 'seo', title: 'Iku Store | Small things that look back', description: 'Mugs, hats and paper, all made of three layers and two eyes. Come in and have a look: they are already looking at you.', image: { ...image('hero'), hotspot: { x: 0.435, y: 0.5 } } },
   }],
   ['page-shop', { _type: 'page', title: 'Shop', slug: slug('shop'), sections: [{ _type: 'productList', _key: randomKey(), heading: 'The whole shelf' }], seo: { _type: 'seo', description: 'Eight things with a face: a little figure, a mug, notebooks, a bag, hats, a print and stickers.', image: image('figure-ink') } }],
   ['page-journal', { _type: 'page', title: 'Journal', slug: slug('blog'), sections: [{ _type: 'latestPosts', _key: randomKey(), heading: 'Journal', count: 12 }], seo: { _type: 'seo', description: 'Notes and guides about small websites, and about the CMS behind this one.', image: image('journal-3') } }],
-  ['page-about', { _type: 'page', title: 'About', slug: slug('about'), sections: [{ _type: 'textSection', _key: randomKey(), body: [text('About this shop', 'h1'), text('Iku Store is the example site of Iku, a small CMS for Next.js. The products do not exist, and you cannot order them.'), { ...image('journal-2'), _key: randomKey() }, text('Everything you see is content. Change a price, add a product or move a section in the studio, and it is on the site as soon as you publish.')] }] }],
+  ['page-about', { _type: 'page', title: 'About', slug: slug('about'), sections: [{ _type: 'textSection', _key: randomKey(), body: [text('About this shop', 'h1'), text('Iku Store is the example site of Iku, a small CMS for Next.js. The products do not exist, and you cannot order them.'), { ...image('journal-2'), _key: randomKey() }, text('Everything you see is content. Change a price, add a product or move a section in the studio, and it is on the site as soon as you publish.')] }, { _type: 'imageWithText', _key: randomKey(), image: image('mug-chalk'), side: 'right', label: 'Behind the counter', text: 'There is no counter. A mug looks after the place, and it has been awake since we opened.', button: { label: 'Say something', target: 'page', page: ref('page-contact') } }] }],
   ['form-contact', {
     _type: 'form', title: 'Contact', button: 'Send', success: 'Thank you! Iku is looking at your message right now.', recipients: [],
     questions: [
@@ -98,6 +100,8 @@ const documents: Example[] = [
   ['siteSettings', {
     _type: 'siteSettings', title: 'Iku Store', description: 'The example shop of Iku, a small CMS for Next.js. Nothing here is for sale.',
     navigation: [['Shop', 'page-shop'], ['Journal', 'page-journal'], ['About', 'page-about'], ['Contact', 'page-contact']].map(([label, id]) => ({ _type: 'callToAction', _key: randomKey(), label, target: 'page', page: ref(id) })),
+    footerLinks: [['Iku on GitHub', 'https://github.com/MatsCornegoor/iku'], ['Iku on npm', 'https://www.npmjs.com/package/iku-cms']].map(([label, url]) => ({ _type: 'callToAction', _key: randomKey(), label, target: 'url', url })),
+    address: 'Third shelf from the left\nOpen for as long as you look', email: 'hello@example.com',
   }],
 ]
 
