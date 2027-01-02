@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { AppError } from '../core/errors.js'
 import { log } from '../core/log.js'
 import type { CurrentUser } from '../core/schema/index.js'
-import { ASKS_EDITOR, assistantTools, contentModel } from './assistant.js'
+import { contentModel } from './content-model.js'
+import { ASKS_EDITOR, assistantTools } from './tools.js'
 import type { Cms } from './cms.js'
 
 /**

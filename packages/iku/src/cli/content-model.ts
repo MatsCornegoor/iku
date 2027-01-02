@@ -1,5 +1,5 @@
 import type { ResolvedConfig } from '../core/config.js'
-import { describeDocument } from '../server/assistant.js'
+import { describeDocument } from '../server/content-model.js'
 
 /**
  * The content model for whoever writes a folder for `content:apply`. The same list of types and fields as the assistant

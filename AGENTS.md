@@ -26,7 +26,7 @@ In `packages/iku/src`, each layer only uses what is named here. `pnpm lint` chec
 
 - `src/index.ts` is for the browser, the server and config files. Some files in `core` need Node.js, such as `db.ts`: do not export values from those there.
 - Put a feature in the lowest layer that can hold it. A rule about content belongs in `core`, so that the studio, the command line, the assistant and plugins all follow it.
-- A new route goes in the list in `next/handlers.ts`, with who may use it. A new tool for the assistant goes in `server/assistant.ts`, and MCP gets it from there.
+- A new route goes in the list in `next/handlers.ts`, with who may use it. A new tool for the assistant goes in `server/tools.ts`, and MCP gets it from there.
 
 **Make it a plugin** when many sites do not need it and it can do its work with types, events, routes and a place in the studio. `plugins/redirects` is the small example, `plugins/forms` the complete one, and `plugins/seo` shows how to add fields to types of a site:
 

@@ -13,7 +13,7 @@ import type { Db } from '@/core/db'
 import { readEnv } from '@/core/env'
 import { createHandlers } from '@/next/handlers'
 import { type Cms, createCms } from '@/server/cms'
-import { contentModel } from '@/server/assistant'
+import { contentModel } from '@/server/content-model'
 import { tempDir, testDb } from './helpers'
 
 const bytes = (base64: string) => Buffer.from(base64, 'base64')
