@@ -35,8 +35,9 @@ export function createReader({ db, indexedFields }: Setup) {
     return new Map(rows.map((r) => [String(r.id), toRecord(r)]))
   }
 
-  async function list(options: QueryOptions): Promise<{ items: DocumentRecord[]; total: number; limit: number; offset: number }> {
-    const query = compileQuery(options, indexedFields)
+  /** With `privateFields`, references in those do not count: see `compileQuery`. */
+  async function list(options: QueryOptions, privateFields?: string[]): Promise<{ items: DocumentRecord[]; total: number; limit: number; offset: number }> {
+    const query = compileQuery(options, indexedFields, privateFields)
     const [items, count] = await Promise.all([
       db.execute(query.select.sql, query.select.args), db.execute(query.count.sql, query.count.args),
     ])

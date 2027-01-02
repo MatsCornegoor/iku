@@ -10,6 +10,15 @@ const AUTOSAVE_MS = 700
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict'
 export type Updater = unknown | ((current: any) => unknown)
 
+/** How to save each document on screen. One that just closed stays until its last changes are saved. */
+const open = new Set<() => Promise<boolean>>()
+/** Resolves to false when something could not be saved. */
+export async function saveAll(): Promise<boolean> {
+  // Rich text gives its last words after a short pause in typing.
+  if (open.size) await new Promise((done) => setTimeout(done, 300))
+  return (await Promise.all([...open].map((save) => save()))).every(Boolean)
+}
+
 /** Loads one document, autosaves edits with revision checks, and validates while typing. */
 /** `initial` gives the value of a document that does not exist yet; without it, a missing document is an error. */
 export function useDocument({ id, type, initial }: { id: string; type: string; initial?: () => Json }) {
@@ -110,10 +119,12 @@ export function useDocument({ id, type, initial }: { id: string; type: string; i
       e.preventDefault()
     }
     window.addEventListener('beforeunload', warn)
+    open.add(flush)
     return () => {
       window.removeEventListener('beforeunload', warn)
       // Moving to another document inside the studio: save what is still pending.
-      if (latest.current !== saved.current) void flush()
+      if (latest.current !== saved.current) void flush().finally(() => open.delete(flush))
+      else open.delete(flush)
     }
   }, [flush])
 

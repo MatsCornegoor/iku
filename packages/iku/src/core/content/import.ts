@@ -13,6 +13,16 @@ export const APPLIED = 'apply-'
 
 const REPLACED = ['draft_json', 'published_json', 'rev', 'updated_at', 'published_at'].map((c) => `${c} = excluded.${c}`).join(', ')
 
+/** Before anything is written, as a large import is not one transaction. */
+function assertImportable(ids: string[]) {
+  const seen = new Set<string>()
+  for (const id of ids) {
+    if (!ID.test(id)) throw badRequest(`Invalid document id "${id}"`)
+    if (seen.has(id)) throw badRequest(`The id "${id}" is there twice. Give each document an id of its own`)
+    seen.add(id)
+  }
+}
+
 /** Breaks off the whole transaction when the condition is true, as a draft cannot be empty. */
 const stopIf = (condition: string, args: unknown[]): Statement => ({
   sql: `INSERT INTO documents (id, draft_json, rev, created_at, updated_at) SELECT '${APPLIED}stop', NULL, '', 0, 0 WHERE ${condition}`, args,
@@ -23,6 +33,7 @@ export function createImporter({ db, schema, translations, events }: Setup, { ge
   async function importMany(
     documents: ImportedDocument[], { replace = false } = {},
   ): Promise<{ created: string[]; replaced: string[]; skipped: string[] }> {
+    assertImportable(documents.map((d) => d.id))
     const result = { created: [] as string[], replaced: [] as string[], skipped: [] as string[] }
     const existing = await getMany(documents.map((d) => d.id))
     const publishing = !events ? [] : documents.flatMap(({ id, published }) => {
@@ -34,7 +45,6 @@ export function createImporter({ db, schema, translations, events }: Setup, { ge
     await assertNotStopped(events, publishing)
     for (let i = 0; i < documents.length; i += 50) {
       await db.batch(documents.slice(i, i + 50).flatMap((d) => {
-        if (!ID.test(d.id)) throw badRequest(`Invalid document id "${d.id}"`)
         const known = existing.has(d.id)
         if (known && !replace) { result.skipped.push(d.id); return [] }
         result[known ? 'replaced' : 'created'].push(d.id)

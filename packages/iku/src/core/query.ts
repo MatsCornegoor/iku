@@ -32,8 +32,14 @@ const FIELD_PATH = /^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\[\d+\])*$/
 const OPERATORS: Record<string, string> = { gt: '>', gte: '>=', lt: '<', lte: '<=' }
 const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`
 
-/** Compiles a query to SQL. Field paths and values are always bound as parameters. */
-export function compileQuery(options: QueryOptions, indexedFields: string[] = []) {
+/** The field of the document that a reference is in, however deep: `sections` for `sections[_key=="a"].author`. */
+const TOP_FIELD = `substr(field_path, 1, instr(replace(field_path, '[', '.') || '.', '.') - 1)`
+
+/**
+ * Compiles a query to SQL. Field paths and values are always bound as parameters.
+ * References in `privateFields`, each written as `type.field`, do not count.
+ */
+export function compileQuery(options: QueryOptions, indexedFields: string[] = [], privateFields: string[] = []) {
   const perspective = options.perspective ?? 'published'
   const json = `${perspective}_json`
   const where: string[] = []
@@ -96,8 +102,10 @@ export function compileQuery(options: QueryOptions, indexedFields: string[] = []
     args.push(JSON.stringify(options.ids))
   }
   if (options.references) {
-    where.push(`id IN (SELECT source_id FROM doc_refs WHERE target_id = ? AND in_${perspective} = 1)`)
-    args.push(options.references)
+    const open = privateFields.length ? ` AND NOT EXISTS (SELECT 1 FROM documents AS source
+      WHERE source.id = source_id AND source.doc_type || '.' || ${TOP_FIELD} IN (SELECT value FROM json_each(?)))` : ''
+    where.push(`id IN (SELECT source_id FROM doc_refs WHERE target_id = ? AND in_${perspective} = 1${open})`)
+    args.push(options.references, ...(open ? [JSON.stringify(privateFields)] : []))
   }
   const words = wordsOf(options.search, options.publicOnly ? 3 : 8)
   for (const word of words) {

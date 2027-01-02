@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isDay, isMoment } from '../dates.js'
 import { isObject, type Path } from '../paths.js'
 import { initialValueOf, memberOf, type Schema } from './compile.js'
 import { type CurrentUser, type Level, Rule, checkUri, isEmptyValue } from './rule.js'
@@ -19,14 +20,13 @@ const assetShape = z.looseObject({
   hotspot: z.looseObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).optional(),
   crop: z.looseObject({ top: z.number(), bottom: z.number(), left: z.number(), right: z.number() }).optional(),
 })
-const isDate = (v: string) => !Number.isNaN(Date.parse(v))
 const SHAPES: Partial<Record<SchemaType['kind'], z.ZodType>> = {
   string: z.string({ error: 'Expected text' }),
   text: z.string({ error: 'Expected text' }),
   number: z.number({ error: 'Expected a number' }),
   boolean: z.boolean({ error: 'Expected true or false' }),
-  date: z.string().refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && isDate(v), 'Expected a date'),
-  datetime: z.string().refine((v) => v.includes('T') && isDate(v), 'Expected a date and time'),
+  date: z.string().refine(isDay, 'Expected a date'),
+  datetime: z.string().refine(isMoment, 'Expected a date and time'),
   email: z.email('Enter a valid email address'),
   slug: z.looseObject({ current: z.string({ error: 'Expected text' }).max(500).regex(/^[^\s?#]*$/, 'Use no spaces, question marks or #').optional() }, { error: 'Expected a slug: { "_type": "slug", "current": "…" }' }),
   geopoint: z.looseObject({ lat: z.number({ error: 'Enter a latitude' }).min(-90).max(90), lng: z.number({ error: 'Enter a longitude' }).min(-180).max(180), alt: z.number().optional() }),

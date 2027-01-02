@@ -58,6 +58,8 @@ export function buildBlock(notes: Notes, type: SchemaType, value: Json, path: Pa
   if (listItem !== undefined) check('listItem', listItem, valuesOf(type.lists))
   if (level !== undefined && !(Number.isInteger(level) && level > 0)) {
     fail([...path, 'level'], 'The level of a list item is a whole number from 1', 'Write 1')
+  } else if (level !== undefined && listItem === undefined) {
+    fail([...path, 'level'], 'A "level" needs a "listItem"', 'Add "listItem": "bullet", or leave out the level')
   }
 
   const listIn = (name: string): unknown[] => {

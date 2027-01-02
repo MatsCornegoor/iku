@@ -1,12 +1,15 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
 import { MockLanguageModelV3 } from 'ai/test'
+import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { applyContent } from '@/cli/content/apply'
 import { folderModel } from '@/cli/content-model'
 import { defineConfig } from '@/core/config'
 import { readEnv } from '@/core/env'
 import type { NamedDefinition } from '@/index'
+import { createHandlers } from '@/next/handlers'
 import { forms } from '@/plugins/forms'
 import { chat, instructions } from '@/server/assistant'
 import { assistantTools } from '@/server/tools'
@@ -139,6 +142,71 @@ describe('private fields, for the assistant and MCP', () => {
     expect(replyForPublishing(schema.getDocument('page'), other)).toEqual({ done: false, error: 'Fix the errors', problems: ['deal: Required'] })
     // The documents that use this one come with their titles.
     expect(JSON.stringify(replyForPublishing(schema.getDocument('page'), { code: 'referenced', message: `used by "${SECRET}"` } as any))).not.toContain('xyzzy')
+  })
+})
+
+describe('references in private fields', () => {
+  const to = (id: string, more: object = {}) => ({ _type: 'reference', _ref: id, ...more })
+  const linked: NamedDefinition[] = [
+    { name: 'target', type: 'document', fields: [{ name: 'title', type: 'string' }] },
+    // The same name is private in one type and open in the other.
+    { name: 'closed', type: 'document', fields: [
+      { name: 'title', type: 'string' }, { name: 'open', type: 'reference', to: { type: 'target' } }, { name: 'openly', type: 'reference', to: { type: 'target' } },
+      { name: 'via', type: 'reference', to: { type: 'target' }, private: true }, { name: 'photo', type: 'image', private: true },
+      { name: 'box', type: 'object', private: true, fields: [{ name: 'inner', type: 'reference', to: { type: 'target' } }] },
+      { name: 'list', type: 'array', private: true, of: [{ type: 'reference', to: { type: 'target' } }, { name: 'row', type: 'object', fields: [{ name: 'deep', type: 'reference', to: { type: 'target' } }] }] },
+    ] },
+    { name: 'plain', type: 'document', fields: [{ name: 'title', type: 'string' }, { name: 'via', type: 'reference', to: { type: 'target' } }] },
+  ]
+  const withTypes = (types: NamedDefinition[]) => defineConfig({ title: 'Test', twoFactor: false, types })
+  const put = async (id: string, draft: Record<string, unknown>) => cms.content.publish(id, (await cms.content.save(id, draft, null)).rev)
+  const visit = async (type: string, query: string) => {
+    const response = await createHandlers(async () => cms).GET(new NextRequest(`http://localhost/api/cms/content/${type}?${query}`), { params: Promise.resolve({ path: ['content', type] }) })
+    const { items, total } = await response.json()
+    return { ids: items.map((i: any) => i._id).sort(), total }
+  }
+
+  beforeEach(async () => {
+    cms = await createCms(withTypes(linked), { db: await testDb(), env: readEnv({ LOG_LEVEL: 'silent', MEDIA_DIR: tempDir() }) })
+    await put('t', { _type: 'target', title: 'T' })
+  })
+
+  it('do not show in the public API or in queries of the site, however deep they are', async () => {
+    await cms.media.importAsset({ id: 'image-a', filename: 'a.png', mimeType: 'image/png', meta: {}, size: 1, open: async () => Readable.from([Buffer.from('x')]) })
+    await put('a', { _type: 'closed', via: to('t') })
+    await put('b', { _type: 'closed', box: { inner: to('t') } })
+    await put('c', { _type: 'closed', list: [to('t', { _key: 'k' })] })
+    await put('d', { _type: 'closed', list: [{ _type: 'row', _key: 'k.[', deep: to('t') }] })
+    await put('e', { _type: 'closed', photo: { _type: 'image', asset: to('image-a') } })
+    await put('both', { _type: 'closed', via: to('t'), open: to('t') })
+    await put('openly', { _type: 'closed', openly: to('t') })
+    await put('plain', { _type: 'plain', via: to('t') })
+
+    expect(await visit('closed', 'references=t')).toEqual({ ids: ['both', 'openly'], total: 2 })
+    expect(await visit('closed', 'references=t&limit=1&offset=1&order=_id')).toEqual({ ids: ['openly'], total: 2 })
+    expect(await visit('closed', 'references=image-a')).toEqual({ ids: [], total: 0 })
+    expect(await visit('plain', 'references=t')).toEqual({ ids: ['plain'], total: 1 })
+    for (const perspective of ['draft', 'published'] as const) {
+      const { items, total } = await cms.content.query({ references: 't', perspective, order: [{ field: '_id' }] })
+      expect([items.map((i) => i._id), total]).toEqual([['both', 'openly', 'plain'], 3])
+    }
+    expect(await cms.groq('*[references("t")]._id')).toEqual(['both', 'openly', 'plain'])
+    expect(await use('query_content', { query: '*[references("t")]._id' })).toEqual({ result: ['both', 'openly', 'plain'] })
+
+    // Editors see all of them, and they still protect the document.
+    expect((await cms.content.list({ references: 't', perspective: 'draft' })).total).toBe(7)
+    expect((await cms.content.backlinks('t')).map((b) => b.sourceId).sort()).toEqual(['a', 'b', 'both', 'c', 'd', 'openly', 'plain'])
+    for (const id of ['both', 'openly', 'plain', 'b', 'c', 'd']) await cms.content.remove(id)
+    await expect(cms.content.remove('t')).rejects.toThrow('used by "a"')
+  })
+
+  it('do not show either when a field was made private later', async () => {
+    const { db } = cms
+    cms = await createCms(withTypes(linked.map((t: any) => ({ ...t, fields: t.fields.map((f: any) => ({ ...f, private: false })) }))), { db, env: readEnv({ LOG_LEVEL: 'silent' }) })
+    await put('a', { _type: 'closed', via: to('t') })
+    expect(await visit('closed', 'references=t')).toEqual({ ids: ['a'], total: 1 })
+    cms = await createCms(withTypes(linked), { db, env: readEnv({ LOG_LEVEL: 'silent' }) })
+    expect(await visit('closed', 'references=t')).toEqual({ ids: [], total: 0 })
   })
 })
 

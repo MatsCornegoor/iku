@@ -44,6 +44,7 @@ const config = defineConfig({
       { name: 'sections', type: 'array', of: [{ name: 'hero', type: 'object', fields: [{ name: 'heading', type: 'string', validation: (rule) => rule.required() }] }, { name: 'quote', type: 'object', fields: [{ name: 'text', type: 'text' }] }] },
       { name: 'body', type: 'array', of: [{ type: 'block' }, { type: 'image' }] },
       { name: 'small', type: 'array', of: [{ type: 'block', styles: [], lists: [], marks: { decorators: [], annotations: [] } }] },
+      { name: 'day', type: 'date' }, { name: 'moment', type: 'datetime' }, { name: 'place', type: 'geopoint' },
       { name: 'imported', type: 'string', readOnly: true }, { name: 'secret', type: 'string', hidden: ({ currentUser }) => currentUser?.role !== 'admin', validation: (rule) => rule.max(3) },
     ] },
     { name: 'note', type: 'document', ai: false, fields: [{ name: 'title', type: 'string' }, { name: 'page', type: 'reference', to: [{ type: 'page' }] }] },
@@ -247,6 +248,36 @@ describe('what is wrong in a folder', () => {
     expect(found['sections[2].headng']).toContain('Did you mean "heading"?')
   })
 
+  it('refuses days that do not exist', async () => {
+    for (const day of ['2026-02-31', '2026-02-29', '2026-04-31']) {
+      const found = await errorsOf({ day, moment: `${day}T09:00:00.000Z` })
+      expect(found).toEqual({ day: `Expected a date, and found "${day}" | Write "2026-01-31"`, moment: `Expected a date and time, and found "${day}T09:00:00.000Z" | Write "2026-01-31T09:00:00.000Z"` })
+    }
+    expect(await errorsOf({ day: '2028-02-29', moment: '2026-12-31T23:30:00-05:00' })).toEqual({})
+  })
+
+  it('refuses what it would otherwise leave out or store as it is', async () => {
+    const place = { _type: 'geopoint', lat: 1, lng: 2 }
+    const cover = (more: object) => image('./a.png', more)
+    const found = await errorsOf({
+      place: { ...place, alt: '12' },
+      cover: cover({ hotspot: { x: 0.5, y: 0.5, z: 1 }, crop: { top: 0, bottom: 0, left: 0, right: 0, tpo: 1 } }),
+      body: [{ _type: 'block', level: 2, children: [{ text: 'x' }] }],
+    }, { 'a.png': PNG })
+    expect(found).toEqual({
+      'place.alt': 'Expected a number, and found "12" | Write a number, without quotes',
+      'cover.hotspot.z': '"z" does not belong in a hotspot | Write { "x": 0.5, "y": 0.5 }, with numbers from 0 to 1',
+      'cover.crop.tpo': '"tpo" does not belong in a crop | Write { "top": 0, "bottom": 0, "left": 0, "right": 0 }, with numbers from 0 to 1',
+      'body[0].level': 'A "level" needs a "listItem" | Add "listItem": "bullet", or leave out the level',
+    })
+    // What the studio and Sanity store is fine.
+    expect(await errorsOf({
+      place: { ...place, alt: 12 }, body: [{ _type: 'block', listItem: 'bullet', level: 2, children: [{ text: 'x' }] }],
+      cover: cover({ hotspot: { _type: 'sanity.imageHotspot', x: 0.5, y: 0.5, width: 1, height: 1 }, crop: { _type: 'sanity.imageCrop', top: 0, bottom: 0, left: 0, right: 0 } }),
+    }, { 'a.png': PNG })).toEqual({})
+    expect(await errorsOf({ place: { ...place, alt: null } })).toEqual({})
+  })
+
   it('keeps files inside the folder, and to the types and sizes of the library', async () => {
     const outside = folder({ 'secret.png': PNG })
     const root = folder({ 'a.png': PNG, 'fake.jpg': PNG, 'empty.png': '', 'x.exe': 'x', 'note.txt': 'x' })
@@ -279,10 +310,11 @@ describe('what is wrong in a folder', () => {
 
   it('gives json that a program can read, also when the folder does not exist', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.stubEnv('LIBSQL_URL', `file:${join(tempDir(), 'cms.db')}`)
     try {
       expect(await contentApply('/nope', async () => config, { json: true })).toBe(false)
       expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({ ok: false, written: false, errors: [{ message: '/nope is not a folder' }] })
-    } finally { log.mockRestore() }
+    } finally { log.mockRestore(); vi.unstubAllEnvs() }
   })
 
   it('makes no database for a dry run', async () => {

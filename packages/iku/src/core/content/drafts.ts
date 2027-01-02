@@ -9,6 +9,8 @@ import type { Reader } from './read.js'
 import type { DocumentRecord, Json, Setup, Who } from './types.js'
 
 export const MAX_BYTES = 2_000_000
+/** In characters. Also in `ID`. */
+export const MAX_ID = 128
 export const ID = /^(?!drafts\.|versions\.)[A-Za-z0-9_][\w.-]{0,127}$/
 
 export const INSERT_DRAFT = 'INSERT INTO documents (id, draft_json, rev, created_at, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING'

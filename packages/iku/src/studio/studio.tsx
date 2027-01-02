@@ -17,6 +17,7 @@ import { Settings, SETTINGS, useScheme } from './settings.js'
 import { SummaryRow } from './summary-row.js'
 import { Avatar, Dialog, Icon, IconButton, type IconType, Loading, Menu, ToastProvider, Tooltip, Select, StatusDot, useToast } from './ui.js'
 import { useApi, useDebounced } from './use-data.js'
+import { saveAll } from './use-document.js'
 import { assistantTool, dashboardTool } from './workspace.js'
 
 interface StudioProps { user: CurrentUser; dev?: boolean; assistant?: boolean }
@@ -230,6 +231,7 @@ function UserMenu({ row: size }: { row?: 'wide' | 'narrow' }) {
   const { currentUser: user } = useStudio()
   const toast = useToast()
   const signOut = async () => {
+    if (!(await saveAll())) { toast('Your latest changes could not be saved, so you are still signed in. Look at the open document to see why.', 'danger'); return }
     try { await api('/auth/logout', { method: 'POST' }) } catch (error) { toast((error as Error).message, 'danger'); return }
     // Not before: someone who is still signed in goes on with the conversation.
     forgetChat(user.id)

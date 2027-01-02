@@ -36,6 +36,8 @@ test('the sitemap follows what is published', async ({ page, request }) => {
   expect(await sitemap()).not.toContain('seo-offer')
   expect(await tags()).toMatch(/<meta name="robots" content="noindex[^"]*"\/>/)
   expect((await request.get('/sitemap.xml')).headers()['content-type']).toContain('xml')
+  // Other tests look for a page with this title.
+  expect((await page.request.delete('/api/cms/documents/seo-offer')).ok()).toBe(true)
 })
 
 test('there is no sitemap without SITE_URL', async ({ request }) => {
